@@ -1,3 +1,4 @@
+import {useState} from 'react';
 import {CalendarDays,ChevronDown,Download} from 'lucide-react';
 import PhotoPreview from './PhotoPreview';
 import {getLanguage,t,useLanguage} from './lib/i18n';
@@ -12,6 +13,20 @@ const days=[
 ];
 export default function WarSchedule({clanId}:{clanId?:string}){
  useLanguage();
+ const [copyFeedback,setCopyFeedback]=useState('');
+ const [manualCopy,setManualCopy]=useState('');
+
+ async function copyPlan(name:string,summary:string){
+  const message=`[${t('클랜전 일차별 일정')}]\n${name}\n${summary}`;
+  setCopyFeedback('');
+  setManualCopy('');
+  try{
+   await navigator.clipboard.writeText(message);
+   setCopyFeedback(getLanguage()==='en'?'Copied. Paste into KakaoTalk.':'복사했어요. 카카오톡에 붙여넣으세요.');
+  }catch{
+   setManualCopy(message);
+  }
+ }
  if(clanId==='02df2b6670884e209ab6bc4d'){
   const guide=import.meta.env.BASE_URL+'images/seapearl-clan-guide.webp';
   return <details className="war-schedule" open>
@@ -27,7 +42,23 @@ export default function WarSchedule({clanId}:{clanId?:string}){
  return <details className="war-schedule" open>
   <summary><CalendarDays size={21} aria-hidden="true"/><span><strong>{t('클랜전 일차별 일정')}</strong><small>{t('1~6일차 항목과 승점 확인')}</small></span><ChevronDown className="schedule-chevron" size={20} aria-hidden="true"/></summary>
   <div className="war-schedule-body">
-   {potato&&<ul style={{display:'grid',gap:6}}>{targets.map(target=><li key={target.label} style={{color:target.color}}><strong>{getLanguage()==='en'?target.en:target.label}</strong><br/>{getLanguage()==='en'?target.english:target.summary}</li>)}</ul>}
+   {potato&&<>
+    <ul style={{display:'grid',gap:6}}>{targets.map(target=>{
+     const name=getLanguage()==='en'?target.en:target.label;
+     const summary=getLanguage()==='en'?target.english:target.summary;
+     return <li key={target.label}>
+      <button type="button" onClick={()=>void copyPlan(name,summary)}
+       style={{background:'transparent',border:0,padding:0,minHeight:44,color:target.color,textAlign:'left',width:'100%'}}>
+       <strong>{name}</strong><br/>{summary}
+      </button>
+     </li>;
+    })}</ul>
+    {copyFeedback&&<p role="status">{copyFeedback}</p>}
+    {manualCopy&&<label>
+     {getLanguage()==='en'?'Select and copy this message.':'아래 문구를 선택해 복사하세요.'}
+     <textarea readOnly value={manualCopy} rows={4} autoFocus onFocus={event=>event.currentTarget.select()}/>
+    </label>}
+   </>}
    <ol className="schedule-text" aria-label={t('일차별 항목과 승점')}>{days.map(({day,points,tasks})=>{
     const dayTargets=potato?targets.filter(target=>target.days.includes(day)):[];
     return <li key={day}>
