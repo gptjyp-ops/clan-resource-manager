@@ -48,7 +48,7 @@ export default function WarSchedule({clanId}:{clanId?:string}){
      const name=getLanguage()==='en'?target.en:target.label;
      const summary=getLanguage()==='en'?target.english:target.summary;
      return <li key={target.label}>
-      <button type="button" onClick={()=>void copyPlan(target.days,index===0?`【${name}】\n${summary}`:undefined)}
+      <button type="button" onClick={()=>void copyPlan(target.days,index===0?`${getLanguage()==='en'?'Plan name':'작전명'} : ${name.split(' · ')[1]}\n${summary}`:undefined)}
        style={{background:'transparent',border:0,padding:0,minHeight:44,color:target.color,textAlign:'left',width:'100%'}}>
        <strong>{name}</strong><br/>{summary}
       </button>
