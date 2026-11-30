@@ -62,16 +62,19 @@ export default function EliteManualRegistration(){
  }
 
  const query=search.trim().normalize('NFKC').toLowerCase();
- const sortAmount=(row:Registration)=>{
-  const value=row.amounts[sortBy as typeof fields[number][0]];
-  return value?.trim()?quantity(value):null;
- };
- const visibleRows=rows.filter(row=>row.nickname.normalize('NFKC').toLowerCase().includes(query)).sort((a,b)=>{
-  if(sortBy==='waiting')return Number(isWaiting(b))-Number(isWaiting(a));
-  const first=sortAmount(a),second=sortAmount(b);
-  if(first===null||second===null)return Number(first===null)-Number(second===null);
-  return sortDirection==='ascending'?first-second:second-first;
- });
+ const matchingRows=rows.filter(row=>row.nickname.normalize('NFKC').toLowerCase().includes(query));
+ function rankRows(key:string,direction:typeof sortDirection){
+  const sortAmount=(row:Registration)=>{
+   const value=row.amounts[key as typeof fields[number][0]];
+   return value?.trim()?quantity(value):null;
+  };
+  return [...matchingRows].sort((a,b)=>{
+   if(key==='waiting')return Number(isWaiting(b))-Number(isWaiting(a));
+   const first=sortAmount(a),second=sortAmount(b);
+   if(first===null||second===null)return Number(first===null)-Number(second===null);
+   return direction==='ascending'?first-second:second-first;
+  });
+ }
 
  async function refresh(){
   const result=await clanAction('manualList');
@@ -211,7 +214,7 @@ export default function EliteManualRegistration(){
    </label>}
    <button type="button" disabled={busy} onClick={()=>void run(refresh)}>새로고침</button>
    </div>
-   {rows.length===0?<p>표시할 등록 내역이 없습니다.</p>:visibleRows.length===0?<p role="status">일치하는 닉네임이 없습니다.</p>:<>
+   {rows.length===0?<p>표시할 등록 내역이 없습니다.</p>:matchingRows.length===0?<p role="status">일치하는 닉네임이 없습니다.</p>:<>
    <div className="elite-resource-navigation" role="group" aria-label="재화 화면 선택">
     {resourcePages.map(({label},index)=><button key={label} type="button" aria-pressed={index===resourcePage} onClick={()=>{
      selectResourcePage(index);
@@ -225,20 +228,23 @@ export default function EliteManualRegistration(){
     const index=Math.round(list.scrollLeft/list.clientWidth);
     if(index!==activeResourcePage.current)selectResourcePage(index);
    }}>
-    {[...resourcePages,{label:"전체 재화",fields}].map(({label,fields:line})=>
-     <section className={line===fields?"elite-resource-page elite-resource-overview":"elite-resource-page"} key={label} aria-label={label}>
+    {[...resourcePages,{label:"전체 재화",fields}].map(({label,fields:line})=>{
+     const pageSortBy=line===fields||line.some(([key])=>key===sortBy)?sortBy:line[0][0];
+     const pageDirection=pageSortBy===sortBy?sortDirection:'descending';
+     const rankedRows=rankRows(pageSortBy,pageDirection);
+     return <section className={line===fields?"elite-resource-page elite-resource-overview":"elite-resource-page"} key={label} aria-label={label}>
       <table>
-       <thead><tr><th>닉네임</th>{line.map(([key,name])=><th key={key} aria-sort={sortBy===key?sortDirection:undefined}>
+       <thead><tr><th>닉네임</th>{line.map(([key,name])=><th key={key} aria-sort={pageSortBy===key?pageDirection:undefined}>
         <button className="elite-sort-header" type="button" onClick={()=>{
-         setSortDirection(sortBy===key&&sortDirection==='descending'?'ascending':'descending');
+         setSortDirection(pageSortBy===key&&pageDirection==='descending'?'ascending':'descending');
          setSortBy(key);
-        }}><span className="elite-resource-day">{resourceDays.get(key)}</span>{name} {sortBy===key?(sortDirection==='descending'?'↓':'↑'):'↕'}</button>
+        }}><span className="elite-resource-day">{resourceDays.get(key)}</span>{name} {pageSortBy===key?(pageDirection==='descending'?'↓':'↑'):'↕'}</button>
        </th>)}</tr></thead>
-       <tbody>{visibleRows.map((row,index)=><tr key={row.nickname}>
+       <tbody>{rankedRows.map((row,index)=><tr key={row.nickname}>
         <th scope="row"><span className="elite-member-name"><span className="elite-member-order">{index+1}</span><span>{row.nickname}<RegistrationGem amounts={row.amounts}/></span></span>
          {adminToken&&<button type="button" disabled={busy} onClick={()=>setPending(row)}>등록 취소</button>}
         </th>
-        {line.map(([key])=><td key={key} data-sorted={sortBy===key}>
+        {line.map(([key])=><td key={key} data-sorted={pageSortBy===key}>
          <strong>{displayAmount(key,row.amounts[key])}</strong>
          {summonGroups.map(group=>group===key&&<div key={group}>
           {row.amounts[`${group}Level`]&&<small>Lv. {row.amounts[`${group}Level`]}</small>}
@@ -247,8 +253,8 @@ export default function EliteManualRegistration(){
         </td>)}
        </tr>)}</tbody>
       </table>
-     </section>
-    )}
+     </section>;
+    })}
    </div>
    </>}
    {pending&&<div role="group" aria-label="등록 취소 확인"><p>{pending.nickname}님의 이번 주 등록을 취소할까요?</p>
