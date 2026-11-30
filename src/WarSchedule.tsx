@@ -23,7 +23,7 @@ export default function WarSchedule({clanId}:{clanId?:string}){
  const potato=clanId==='ea36f0150d9e407d9f4329f2';
  const posterFile=potato?'potato-war-plans-v5.png':'clan-war-schedule.png';
  const src=import.meta.env.BASE_URL+'images/'+posterFile;
- const targets=[{"label":"작전 1 · 초반 집중","en":"Plan 1 · Early Push","summary":"1·3일차 승리 + 라이벌전 승리","english":"Win days 1 and 3 + win the rival battle","days":[1,3,6],"color":"#7debc1"},{"label":"작전 2 · 분산 공략","en":"Plan 2 · Split Push","summary":"1·5일차 승리 + 라이벌전 승리","english":"Win days 1 and 5 + win the rival battle","days":[1,5,6],"color":"#ffd78c"},{"label":"작전 3 · 4승 공략","en":"Plan 3 · Four Wins","summary":"1·3·4·5일차 승리","english":"Win days 1, 3, 4 and 5","days":[1,3,4,5],"color":"#e0c3ff"}];
+ const targets=[{"label":"작전 1 · 감자 러시","en":"Plan 1 · Potato Rush","summary":"초반 집중 · 1·3일차 승리 + 라이벌전 승리","english":"Early Push · Win days 1 and 3 + win the rival battle","days":[1,3,6],"color":"#7debc1"},{"label":"작전 2 · 감자 샌드위치","en":"Plan 2 · Potato Sandwich","summary":"분산 공략 · 1·5일차 승리 + 라이벌전 승리","english":"Split Push · Win days 1 and 5 + win the rival battle","days":[1,5,6],"color":"#ffd78c"},{"label":"작전 3 · 감자 풀코스","en":"Plan 3 · Potato Feast","summary":"4승 공략 · 1·3·4·5일차 승리","english":"Four Wins · Win days 1, 3, 4 and 5","days":[1,3,4,5],"color":"#e0c3ff"}];
  return <details className="war-schedule" open>
   <summary><CalendarDays size={21} aria-hidden="true"/><span><strong>{t('클랜전 일차별 일정')}</strong><small>{t('1~6일차 항목과 승점 확인')}</small></span><ChevronDown className="schedule-chevron" size={20} aria-hidden="true"/></summary>
   <div className="war-schedule-body">
