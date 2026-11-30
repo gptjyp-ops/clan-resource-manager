@@ -21,19 +21,18 @@ export default function WarSchedule({clanId}:{clanId?:string}){
  }
 
  const potato=clanId==='ea36f0150d9e407d9f4329f2';
- const posterFile=potato?'potato-war-plans-v4.png':'clan-war-schedule.png';
+ const posterFile=potato?'potato-war-plans-v5.png':'clan-war-schedule.png';
  const src=import.meta.env.BASE_URL+'images/'+posterFile;
- const targets=[{"label":"1·3일차 조합","en":"Days 1 + 3","summary":"1·3일차 승리 + 라이벌전 승리","english":"Win days 1 and 3 + win the rival battle","days":[1,3,6],"color":"#7debc1","fill":"#124438","ink":"#12362d"},{"label":"1·5일차 조합","en":"Days 1 + 5","summary":"1·5일차 승리 + 라이벌전 승리","english":"Win days 1 and 5 + win the rival battle","days":[1,5,6],"color":"#ffd78c","fill":"#4a3518","ink":"#403010"},{"label":"7점 목표","en":"7-point target","summary":"라이벌전 패배 시 7점 · 1·3·4·5일차 승리","english":"Rival battle loss: Win days 1, 3, 4 and 5 for 7 points","days":[1,3,4,5],"color":"#e0c3ff","fill":"#352551","ink":"#352551"}];
+ const targets=[{"label":"1·3일차 조합","en":"Days 1 + 3","summary":"1·3일차 승리 + 라이벌전 승리","english":"Win days 1 and 3 + win the rival battle","days":[1,3,6],"color":"#7debc1"},{"label":"1·5일차 조합","en":"Days 1 + 5","summary":"1·5일차 승리 + 라이벌전 승리","english":"Win days 1 and 5 + win the rival battle","days":[1,5,6],"color":"#ffd78c"},{"label":"7점 목표","en":"7-point target","summary":"라이벌전 패배 시 7점 · 1·3·4·5일차 승리","english":"Rival battle loss: Win days 1, 3, 4 and 5 for 7 points","days":[1,3,4,5],"color":"#e0c3ff"}];
  return <details className="war-schedule" open>
   <summary><CalendarDays size={21} aria-hidden="true"/><span><strong>{t('클랜전 일차별 일정')}</strong><small>{t('1~6일차 항목과 승점 확인')}</small></span><ChevronDown className="schedule-chevron" size={20} aria-hidden="true"/></summary>
   <div className="war-schedule-body">
    {potato&&<ul style={{display:'grid',gap:6}}>{targets.map(target=><li key={target.label} style={{color:target.color}}>{getLanguage()==='en'?target.english:target.summary}</li>)}</ul>}
    <ol className="schedule-text" aria-label={t('일차별 항목과 승점')}>{days.map(({day,points,tasks})=>{
     const dayTargets=potato?targets.filter(target=>target.days.includes(day)):[];
-    const firstTarget=dayTargets[0];
-    return <li key={day} style={firstTarget?{background:firstTarget.fill,borderColor:firstTarget.color}:undefined}>
+    return <li key={day}>
     <div className="schedule-day-heading"><strong>{getLanguage()==='en'?'DAY '+day:day+t('일차')}</strong><span className="schedule-points">{t('승점')} {points}</span></div>
-    {firstTarget&&<div style={{display:'flex',flexWrap:'wrap',gap:8}}>{dayTargets.map(target=><strong key={target.label} style={{background:target.color,color:target.ink,borderRadius:12,padding:'2px 8px'}}>{getLanguage()==='en'?target.en:target.label}</strong>)}</div>}
+    {dayTargets.length>0&&<div style={{display:'flex',flexWrap:'wrap',gap:'4px 16px',margin:'8px 0'}}>{dayTargets.map(target=><strong key={target.label} style={{color:target.color,fontSize:'1.16rem',fontWeight:800,lineHeight:1.4}}>{getLanguage()==='en'?target.en:target.label}</strong>)}</div>}
     <ul className="schedule-tasks">{tasks.map(task=><li key={task}>{t(task)}</li>)}</ul>
    </li>;
    })}</ol>
