@@ -16,8 +16,9 @@ export default function WarSchedule({clanId}:{clanId?:string}){
  const [copyFeedback,setCopyFeedback]=useState('');
  const [manualCopy,setManualCopy]=useState('');
 
- async function copyPlan(name:string,summary:string){
-  const message=`[${t('클랜전 일차별 일정')}]\n${name}\n${summary}`;
+ async function copyPlan(days:number[]){
+  const dayList=days.filter(day=>day!==6).join('·');
+  const message=getLanguage()==='en'?`Win days ${dayList}`:`${dayList}일차 승리`;
   setCopyFeedback('');
   setManualCopy('');
   try{
@@ -47,7 +48,7 @@ export default function WarSchedule({clanId}:{clanId?:string}){
      const name=getLanguage()==='en'?target.en:target.label;
      const summary=getLanguage()==='en'?target.english:target.summary;
      return <li key={target.label}>
-      <button type="button" onClick={()=>void copyPlan(name,summary)}
+      <button type="button" onClick={()=>void copyPlan(target.days)}
        style={{background:'transparent',border:0,padding:0,minHeight:44,color:target.color,textAlign:'left',width:'100%'}}>
        <strong>{name}</strong><br/>{summary}
       </button>
