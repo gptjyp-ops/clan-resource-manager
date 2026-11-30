@@ -21,15 +21,16 @@ export default function WarSchedule({clanId}:{clanId?:string}){
  }
 
  const potato=clanId==='ea36f0150d9e407d9f4329f2';
- const posterFile=potato?'potato-war-targets.png':'clan-war-schedule.png';
+ const posterFile=potato?'potato-war-plans.png':'clan-war-schedule.png';
  const src=import.meta.env.BASE_URL+'images/'+posterFile;
- const isWinTarget=(day:number)=>potato&&(day===1||day===3||day===5);
+ const targets=[{points:5,days:[1,3,5],color:'#7debc1'},{points:7,days:[1,3,4,5],color:'#e0c3ff'}];
  return <details className="war-schedule" open>
   <summary><CalendarDays size={21} aria-hidden="true"/><span><strong>{t('클랜전 일차별 일정')}</strong><small>{t('1~6일차 항목과 승점 확인')}</small></span><ChevronDown className="schedule-chevron" size={20} aria-hidden="true"/></summary>
   <div className="war-schedule-body">
-   {potato&&<p>{getLanguage()==='en'?'Win targets: Days 1, 3 and 5 (5 points)':'승리 목표 1·3·5일차 (승점 5점)'}</p>}
-   <ol className="schedule-text" aria-label={t('일차별 항목과 승점')}>{days.map(({day,points,tasks})=><li key={day} style={isWinTarget(day)?{background:'#124438',borderColor:'#62dcb0'}:undefined}>
-    <div className="schedule-day-heading"><strong>{getLanguage()==='en'?'DAY '+day:day+t('일차')}</strong><span className="schedule-points">{isWinTarget(day)&&<strong style={{color:'#7debc1'}}>{getLanguage()==='en'?'Win target':'승리 목표'} · </strong>}{t('승점')} {points}</span></div>
+   {potato&&<ul style={{display:'grid',gap:6}}><li style={{color:targets[0].color}}>{getLanguage()==='en'?'5-point plan: Win days 1, 3 and 5':'5점 목표 · 1·3·5일차 승리'}</li><li style={{color:targets[1].color}}>{getLanguage()==='en'?'7-point plan if we lose the rival battle: Win days 1, 3, 4 and 5':'라이벌전 패배 시 7점 목표 · 1·3·4·5일차 승리'}</li></ul>}
+   <ol className="schedule-text" aria-label={t('일차별 항목과 승점')}>{days.map(({day,points,tasks})=><li key={day} style={potato&&targets[0].days.includes(day)?{background:'#124438',borderColor:'#62dcb0'}:potato&&targets[1].days.includes(day)?{background:'#352551',borderColor:'#cb9bff'}:undefined}>
+    <div className="schedule-day-heading"><strong>{getLanguage()==='en'?'DAY '+day:day+t('일차')}</strong><span className="schedule-points">{t('승점')} {points}</span></div>
+    {potato&&targets[1].days.includes(day)&&<div style={{display:'flex',flexWrap:'wrap',gap:8}}>{targets.filter(target=>target.days.includes(day)).map(target=><strong key={target.points} style={{color:target.color}}>{getLanguage()==='en'?`${target.points}-point win target`:`${target.points}점 승리 목표`}</strong>)}</div>}
     <ul className="schedule-tasks">{tasks.map(task=><li key={task}>{t(task)}</li>)}</ul>
    </li>)}</ol>
    <details className="schedule-poster"><summary>{t('전체 안내 이미지 보기 · 확대')}</summary><PhotoPreview src={src} alt={t('클랜전 일차별 일정')}/><a className="schedule-download" href={src} download={potato?posterFile:"POTATO-clan-war-schedule.png"}><Download size={16} aria-hidden="true"/>{t('안내 이미지 다운로드')}</a></details>
