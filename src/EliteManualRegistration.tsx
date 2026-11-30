@@ -139,9 +139,6 @@ export default function EliteManualRegistration(){
     .elite-registration-gem summary::-webkit-details-marker { display: none; }
     .elite-registration-gem small { display: block; font-weight: normal; }
     .elite-weekly-results { padding: 16px; }
-    .elite-sort-direction { display: flex; gap: 6px; margin-block: 10px; }
-    .elite-sort-direction button { min-height: 44px; }
-    .elite-results-tools .elite-sort-direction button[aria-pressed="true"] { background: #54372a; color: #fff8ed; }
    .elite-manual { background: radial-gradient(ellipse at 25% 0, #e7a75d40, transparent 48%); }
    .elite-manual .panel { background: #fff8ed; color: #33241d; border-color: #a87850; }
    .elite-manual .number-field span { color: #654633; }
@@ -166,8 +163,6 @@ export default function EliteManualRegistration(){
      .elite-results-tools { display: grid; gap: 8px; margin-block: 12px; }
      .elite-results-tools :is(input, select, button) { min-height: 44px; border: 1px solid #95684b; border-radius: 8px; background: #fffdf8; color: #33241d; }
      .elite-results-tools select { width: 100%; padding-inline: 10px; }
-     .elite-sort-direction { margin: 0; }
-     .elite-sort-direction button { flex: 1; }
      .elite-resource-page .elite-member-name { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: start; gap: 7px; text-align: start; }
      .elite-resource-page .elite-member-order { display: inline-grid; place-items: center; min-width: 28px; min-height: 28px; padding-inline: 4px; border-radius: 7px; background: #173650; color: #fff; font-size: 1rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
     }
@@ -204,14 +199,6 @@ export default function EliteManualRegistration(){
      {fields.map(([key,label])=><option key={key} value={key}>{label}</option>)}
     </select>
    </label>}
-   {rows.length>0&&<div className="elite-sort-direction" role="group" aria-label="정렬 방향">
-    {([['descending','↓ 내림차순'],['ascending','↑ 오름차순']] as const).map(([direction,label])=>
-     <button key={direction} type="button" aria-pressed={sortBy!=='waiting'&&sortDirection===direction} onClick={()=>{
-      if(sortBy==='waiting')setSortBy(resourcePages[resourcePage].fields[0][0]);
-      setSortDirection(direction);
-     }}>{label}</button>
-    )}
-   </div>}
    <button type="button" disabled={busy} onClick={()=>void run(refresh)}>새로고침</button>
    </div>
    {rows.length===0?<p>표시할 등록 내역이 없습니다.</p>:visibleRows.length===0?<p role="status">일치하는 닉네임이 없습니다.</p>:<>
