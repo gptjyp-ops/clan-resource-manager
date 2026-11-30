@@ -21,13 +21,13 @@ export default function WarSchedule({clanId}:{clanId?:string}){
  }
 
  const potato=clanId==='ea36f0150d9e407d9f4329f2';
- const posterFile=potato?'potato-war-plans.png':'clan-war-schedule.png';
+ const posterFile=potato?'potato-war-plans-v2.png':'clan-war-schedule.png';
  const src=import.meta.env.BASE_URL+'images/'+posterFile;
  const targets=[{points:5,days:[1,3,5],color:'#7debc1'},{points:7,days:[1,3,4,5],color:'#e0c3ff'}];
  return <details className="war-schedule" open>
   <summary><CalendarDays size={21} aria-hidden="true"/><span><strong>{t('클랜전 일차별 일정')}</strong><small>{t('1~6일차 항목과 승점 확인')}</small></span><ChevronDown className="schedule-chevron" size={20} aria-hidden="true"/></summary>
   <div className="war-schedule-body">
-   {potato&&<ul style={{display:'grid',gap:6}}><li style={{color:targets[0].color}}>{getLanguage()==='en'?'5-point plan: Win days 1, 3 and 5':'5점 목표 · 1·3·5일차 승리'}</li><li style={{color:targets[1].color}}>{getLanguage()==='en'?'7-point plan if we lose the rival battle: Win days 1, 3, 4 and 5':'라이벌전 패배 시 7점 목표 · 1·3·4·5일차 승리'}</li></ul>}
+   {potato&&<ul style={{display:'grid',gap:6}}><li style={{color:'#ffd78c'}}>{getLanguage()==='en'?'If we win the rival battle: Earn at least 3 points across days 1–5':'라이벌전 승리 시 · 1~5일차 합계 3점 이상'}</li><li style={{color:targets[0].color}}>{getLanguage()==='en'?'5-point plan: Win days 1, 3 and 5':'5점 목표 · 1·3·5일차 승리'}</li><li style={{color:targets[1].color}}>{getLanguage()==='en'?'7-point plan if we lose the rival battle: Win days 1, 3, 4 and 5':'라이벌전 패배 시 7점 목표 · 1·3·4·5일차 승리'}</li></ul>}
    <ol className="schedule-text" aria-label={t('일차별 항목과 승점')}>{days.map(({day,points,tasks})=><li key={day} style={potato&&targets[0].days.includes(day)?{background:'#124438',borderColor:'#62dcb0'}:potato&&targets[1].days.includes(day)?{background:'#352551',borderColor:'#cb9bff'}:undefined}>
     <div className="schedule-day-heading"><strong>{getLanguage()==='en'?'DAY '+day:day+t('일차')}</strong><span className="schedule-points">{t('승점')} {points}</span></div>
     {potato&&targets[1].days.includes(day)&&<div style={{display:'flex',flexWrap:'wrap',gap:8}}>{targets.filter(target=>target.days.includes(day)).map(target=><strong key={target.points} style={{color:target.color}}>{getLanguage()==='en'?`${target.points}-point win target`:`${target.points}점 승리 목표`}</strong>)}</div>}
