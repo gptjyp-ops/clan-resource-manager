@@ -23,11 +23,11 @@ export default function WarSchedule({clanId}:{clanId?:string}){
  const potato=clanId==='ea36f0150d9e407d9f4329f2';
  const posterFile=potato?'potato-war-plans-v5.png':'clan-war-schedule.png';
  const src=import.meta.env.BASE_URL+'images/'+posterFile;
- const targets=[{"label":"1·3일차 조합","en":"Days 1 + 3","summary":"1·3일차 승리 + 라이벌전 승리","english":"Win days 1 and 3 + win the rival battle","days":[1,3,6],"color":"#7debc1"},{"label":"1·5일차 조합","en":"Days 1 + 5","summary":"1·5일차 승리 + 라이벌전 승리","english":"Win days 1 and 5 + win the rival battle","days":[1,5,6],"color":"#ffd78c"},{"label":"7점 목표","en":"7-point target","summary":"라이벌전 패배 시 7점 · 1·3·4·5일차 승리","english":"Rival battle loss: Win days 1, 3, 4 and 5 for 7 points","days":[1,3,4,5],"color":"#e0c3ff"}];
+ const targets=[{"label":"작전 1 · 초반 집중","en":"Plan 1 · Early Push","summary":"1·3일차 승리 + 라이벌전 승리","english":"Win days 1 and 3 + win the rival battle","days":[1,3,6],"color":"#7debc1"},{"label":"작전 2 · 분산 공략","en":"Plan 2 · Split Push","summary":"1·5일차 승리 + 라이벌전 승리","english":"Win days 1 and 5 + win the rival battle","days":[1,5,6],"color":"#ffd78c"},{"label":"작전 3 · 4승 공략","en":"Plan 3 · Four Wins","summary":"1·3·4·5일차 승리","english":"Win days 1, 3, 4 and 5","days":[1,3,4,5],"color":"#e0c3ff"}];
  return <details className="war-schedule" open>
   <summary><CalendarDays size={21} aria-hidden="true"/><span><strong>{t('클랜전 일차별 일정')}</strong><small>{t('1~6일차 항목과 승점 확인')}</small></span><ChevronDown className="schedule-chevron" size={20} aria-hidden="true"/></summary>
   <div className="war-schedule-body">
-   {potato&&<ul style={{display:'grid',gap:6}}>{targets.map(target=><li key={target.label} style={{color:target.color}}>{getLanguage()==='en'?target.english:target.summary}</li>)}</ul>}
+   {potato&&<ul style={{display:'grid',gap:6}}>{targets.map(target=><li key={target.label} style={{color:target.color}}><strong>{getLanguage()==='en'?target.en:target.label}</strong><br/>{getLanguage()==='en'?target.english:target.summary}</li>)}</ul>}
    <ol className="schedule-text" aria-label={t('일차별 항목과 승점')}>{days.map(({day,points,tasks})=>{
     const dayTargets=potato?targets.filter(target=>target.days.includes(day)):[];
     return <li key={day}>
