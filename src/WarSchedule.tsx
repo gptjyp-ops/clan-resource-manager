@@ -32,7 +32,17 @@ export default function WarSchedule({clanId}:{clanId?:string}){
     const dayTargets=potato?targets.filter(target=>target.days.includes(day)):[];
     return <li key={day}>
     <div className="schedule-day-heading"><strong>{getLanguage()==='en'?'DAY '+day:day+t('일차')}</strong><span className="schedule-points">{t('승점')} {points}</span></div>
-    {dayTargets.length>0&&<div style={{display:'flex',flexWrap:'wrap',gap:'4px 16px',margin:'8px 0'}}>{dayTargets.map(target=><strong key={target.label} style={{color:target.color,fontSize:'1.16rem',fontWeight:800,lineHeight:1.4}}>{getLanguage()==='en'?target.en:target.label}</strong>)}</div>}
+    {dayTargets.length>0&&<div
+     role="img"
+     aria-label={dayTargets.map(target=>getLanguage()==='en'?target.en:target.label).join(', ')}
+     style={{display:'grid',gridTemplateColumns:'repeat(3, minmax(0, 56px))',gap:8,margin:'8px 0 12px'}}
+    >
+     {targets.map((target,index)=>target.days.includes(day)&&<span
+      key={target.label}
+      aria-hidden="true"
+      style={{gridColumn:index+1,gridRow:1,height:5,borderRadius:3,backgroundColor:target.color}}
+     />)}
+    </div>}
     <ul className="schedule-tasks">{tasks.map(task=><li key={task}>{t(task)}</li>)}</ul>
    </li>;
    })}</ol>
