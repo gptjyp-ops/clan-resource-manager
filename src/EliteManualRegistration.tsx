@@ -168,7 +168,10 @@ export default function EliteManualRegistration(){
      .elite-results-tools select { width: 100%; padding-inline: 10px; }
      .elite-sort-direction { margin: 0; }
      .elite-sort-direction button { flex: 1; }
+     .elite-resource-page .elite-member-name { display: grid; grid-template-columns: minmax(2ch, max-content) minmax(0, 1fr); align-items: baseline; gap: 6px; text-align: start; }
+     .elite-resource-page .elite-member-order { display: inline; font-size: .8em; font-variant-numeric: tabular-nums; text-align: end; }
     }
+     .elite-member-order { display: none; }
      .elite-resource-day { display: block; margin-bottom: 2px; color: #69452f; font-size: .8rem; font-weight: 700; }
      .elite-resource-page th[aria-sort] { background: #e9c38f; }
      .elite-resource-page td[data-sorted="true"] { background: #dfaa5e30; }
@@ -232,8 +235,8 @@ export default function EliteManualRegistration(){
          setSortBy(key);
         }}><span className="elite-resource-day">{resourceDays.get(key)}</span>{name} {sortBy===key?(sortDirection==='descending'?'↓':'↑'):'↕'}</button>
        </th>)}</tr></thead>
-       <tbody>{visibleRows.map(row=><tr key={row.nickname}>
-        <th scope="row">{row.nickname}<RegistrationGem amounts={row.amounts}/>
+       <tbody>{visibleRows.map((row,index)=><tr key={row.nickname}>
+        <th scope="row"><span className="elite-member-name"><span className="elite-member-order">{index+1}</span><span>{row.nickname}<RegistrationGem amounts={row.amounts}/></span></span>
          {adminToken&&<button type="button" disabled={busy} onClick={()=>setPending(row)}>등록 취소</button>}
         </th>
         {line.map(([key])=><td key={key} data-sorted={sortBy===key}>
