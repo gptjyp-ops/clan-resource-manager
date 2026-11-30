@@ -11,7 +11,7 @@ const days=[
  {day:5,points:2,tasks:['장비 제작','펫','기술 트리']},
  {day:6,points:4,tasks:['라이벌전','전면전']},
 ];
-export default function WarSchedule({clanId}:{clanId?:string}){
+export default function WarSchedule({clanId,canCopyPlans=false}:{clanId?:string;canCopyPlans?:boolean}){
  useLanguage();
  const [copyFeedback,setCopyFeedback]=useState('');
  const [manualCopy,setManualCopy]=useState('');
@@ -46,10 +46,10 @@ export default function WarSchedule({clanId}:{clanId?:string}){
      const name=getLanguage()==='en'?target.en:target.label;
      const summary=getLanguage()==='en'?target.english:target.summary;
      return <li key={target.label}>
-      <button type="button" onClick={()=>void copyPlan(`${getLanguage()==='en'?'Plan name':'작전명'} : ${name.split(' · ')[1]}\n${getLanguage()==='en'?summary:target.notice}`)}
+      {canCopyPlans?<button type="button" onClick={()=>void copyPlan(`${getLanguage()==='en'?'Plan name':'작전명'} : ${name.split(' · ')[1]}\n${getLanguage()==='en'?summary:target.notice}`)}
        style={{background:'transparent',border:0,padding:0,minHeight:44,color:target.color,textAlign:'left',width:'100%'}}>
        <strong>{name}</strong><br/>{summary}
-      </button>
+      </button>:<span style={{color:target.color}}><strong>{name}</strong><br/>{summary}</span>}
      </li>;
     })}</ul>
     {copyFeedback&&<p role="status">{copyFeedback}</p>}
