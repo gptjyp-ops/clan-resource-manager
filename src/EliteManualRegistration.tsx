@@ -38,6 +38,7 @@ function RegistrationGem({amounts}:{amounts:Registration['amounts']}){
 export default function EliteManualRegistration(){
  const resourceList=useRef<HTMLDivElement>(null);
  const [resourcePage,setResourcePage]=useState(0);
+ const activeResourcePage=useRef(0);
  const [search,setSearch]=useState('');
  const [sortBy,setSortBy]=useState('waiting');
  const [sortDirection,setSortDirection]=useState<'ascending'|'descending'>('descending');
@@ -50,6 +51,15 @@ export default function EliteManualRegistration(){
  const [error,setError]=useState('');
  const [notice,setNotice]=useState('');
  const [pending,setPending]=useState<Registration|null>(null);
+
+ function selectResourcePage(index:number){
+  const page=resourcePages[index];
+  if(!page)return;
+  activeResourcePage.current=index;
+  setResourcePage(index);
+  setSortBy(page.fields[0][0]);
+  setSortDirection('descending');
+ }
 
  const query=search.trim().normalize('NFKC').toLowerCase();
  const sortAmount=(row:Registration)=>{
@@ -204,14 +214,16 @@ export default function EliteManualRegistration(){
    {rows.length===0?<p>표시할 등록 내역이 없습니다.</p>:visibleRows.length===0?<p role="status">일치하는 닉네임이 없습니다.</p>:<>
    <div className="elite-resource-navigation" role="group" aria-label="재화 화면 선택">
     {resourcePages.map(({label},index)=><button key={label} type="button" aria-pressed={index===resourcePage} onClick={()=>{
+     selectResourcePage(index);
      const list=resourceList.current;
-     list?.scrollTo({left:index*list.clientWidth});
-     setResourcePage(index);
+     list?.scrollTo({left:index*list.clientWidth,behavior:'instant'});
     }}>{label}</button>)}
    </div>
    <div ref={resourceList} className="elite-resource-list" tabIndex={0} role="region" aria-label="재화별 현황 · 좌우로 이동" onScroll={e=>{
     const list=e.currentTarget;
-    if(list.clientWidth)setResourcePage(Math.round(list.scrollLeft/list.clientWidth));
+    if(!list.clientWidth)return;
+    const index=Math.round(list.scrollLeft/list.clientWidth);
+    if(index!==activeResourcePage.current)selectResourcePage(index);
    }}>
     {[...resourcePages,{label:"전체 재화",fields}].map(({label,fields:line})=>
      <section className={line===fields?"elite-resource-page elite-resource-overview":"elite-resource-page"} key={label} aria-label={label}>
