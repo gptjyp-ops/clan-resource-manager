@@ -168,8 +168,8 @@ export default function EliteManualRegistration(){
      .elite-results-tools select { width: 100%; padding-inline: 10px; }
      .elite-sort-direction { margin: 0; }
      .elite-sort-direction button { flex: 1; }
-     .elite-resource-page .elite-member-name { display: grid; grid-template-columns: minmax(2ch, max-content) minmax(0, 1fr); align-items: baseline; gap: 6px; text-align: start; }
-     .elite-resource-page .elite-member-order { display: inline; font-size: .8em; font-variant-numeric: tabular-nums; text-align: end; }
+     .elite-resource-page .elite-member-name { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: start; gap: 7px; text-align: start; }
+     .elite-resource-page .elite-member-order { display: inline-grid; place-items: center; min-width: 28px; min-height: 28px; padding-inline: 4px; border-radius: 7px; background: #173650; color: #fff; font-size: 1rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
     }
      .elite-member-order { display: none; }
      .elite-resource-day { display: block; margin-bottom: 2px; color: #69452f; font-size: .8rem; font-weight: 700; }
