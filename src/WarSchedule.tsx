@@ -19,11 +19,29 @@ export default function WarSchedule({clanId,canCopyPlans=false}:{clanId?:string;
  async function copyPlan(message:string){
   setCopyFeedback('');
   setManualCopy('');
+  const success=()=>setCopyFeedback(getLanguage()==='en'?'Copied. Paste into KakaoTalk.':'복사했어요. 카카오톡에 붙여넣으세요.');
   try{
+   if(!navigator.clipboard?.writeText)throw Error('Clipboard API unavailable');
    await navigator.clipboard.writeText(message);
-   setCopyFeedback(getLanguage()==='en'?'Copied. Paste into KakaoTalk.':'복사했어요. 카카오톡에 붙여넣으세요.');
+   success();
+   return;
   }catch{
-   setManualCopy(message);
+   // Fallback for webviews where Clipboard API is unavailable or denied.
+   const field=document.createElement('textarea');
+   field.value=message;
+   field.readOnly=true;
+   field.style.cssText='position:fixed;top:0;left:0;opacity:0;font-size:16px;pointer-events:none;';
+   const previous=document.activeElement;
+   document.body.appendChild(field);
+   let copied=false;
+   try{
+    field.focus();
+    field.select();
+    field.setSelectionRange(0,message.length);
+    copied=document.execCommand('copy');
+   }catch{ /* Keep the visible manual-copy fallback. */ }
+   finally{field.remove();if(previous instanceof HTMLElement)previous.focus();}
+   if(copied)success();else setManualCopy(message);
   }
  }
  if(clanId==='02df2b6670884e209ab6bc4d'){
@@ -47,8 +65,8 @@ export default function WarSchedule({clanId,canCopyPlans=false}:{clanId?:string;
      const summary=getLanguage()==='en'?target.english:target.summary;
      return <li key={target.label}>
       {canCopyPlans?<button type="button" onClick={()=>void copyPlan(`${getLanguage()==='en'?'Plan name':'작전명'} : ${name.split(' · ')[1]}\n${getLanguage()==='en'?summary:target.notice}`)}
-       style={{background:'transparent',border:0,padding:0,minHeight:44,color:target.color,textAlign:'left',width:'100%'}}>
-       <strong>{name}</strong><br/>{summary}
+       title={getLanguage()==='en'?'Copy notice':'작전 공지 복사'} style={{background:'transparent',border:0,padding:0,minHeight:44,color:target.color,textAlign:'left',width:'100%',cursor:'pointer'}}>
+       <strong>{name}</strong> <small style={{color:'inherit',fontSize:11,opacity:.85}}>{getLanguage()==='en'?'Copy':'복사'}</small><br/>{summary}
       </button>:<span style={{color:target.color}}><strong>{name}</strong><br/>{summary}</span>}
      </li>;
     })}</ul>
