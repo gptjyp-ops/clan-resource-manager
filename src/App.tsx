@@ -23,7 +23,7 @@ import {ScanDiagnosticsPanel} from './ScanDiagnostics';
 import {ScanFailure,newScanReport,updateScanReports,type ScanReports} from './lib/scan-diagnostics';
 import OcrCheck from './OcrCheck';
 import {ascensionStatus} from '@/lib/summon-status';
-import {getRecords,memberLogin,enterClanTicket,enterMemberTicket,issueMemberTicket,saveInventory,photoUrl,googleEnabled,unlockGoogle,unlockNamedClan,leaveClan,activeClanName,activeClanId,checkSaveConnection,savedAccessKey,invitedKey,directInvite,redeemDirectInvite} from './lib/api';
+import {getRecords,memberLogin,enterClanTicket,enterMemberTicket,issueMemberTicket,saveInventory,photoUrl,googleEnabled,unlockGoogle,unlockNamedClan,leaveClan,activeClanName,activeClanId,checkSaveConnection,savedAccessKey,invitedKey,directInvite,redeemDirectInvite,clanAction} from './lib/api';
 import {useEffect,useState,useRef} from 'react';
 import {imageFromTransfer,normalizePhoto,maximumPhotoBytes,readScreenshot} from '@/lib/photo-input';
 import {Camera,Package,ShieldCheck,RefreshCw,Upload,Check,Plus,Eye,Crown} from 'lucide-react';
@@ -70,6 +70,18 @@ function Home(){
  const manual=potatoRegistration&&manualRegistration;
  const [ticket,setTicket]=useState<MemberTicket|null>(()=>savedTicket(activeClanId));
  const [ticketIssued,setTicketIssued]=useState(false);
+ // Only a server-verified clan administrator ticket enables copying on the roster.
+ const [copyPlanTicket,setCopyPlanTicket]=useState<MemberTicket|null>(null);
+ useEffect(()=>{
+  setCopyPlanTicket(null);
+  if(!potatoRegistration||!googleEnabled||!ticket||ticket.clanId!==activeClanId||sessionStorage.getItem('clanAdminQrLoggedOut:'+ticket.clanId))return;
+  let live=true;
+  void clanAction('adminTicketLogin',{clanId:ticket.clanId,nickname:ticket.nickname,token:ticket.token}).then(reply=>{
+   if(live&&reply.clan?.id===ticket.clanId&&reply.adminToken)setCopyPlanTicket(ticket);
+  }).catch(()=>{ /* Regular member tickets cannot copy operation notices. */ });
+  return()=>{live=false;};
+ },[potatoRegistration,ticket]);
+ const canCopyPlans=!!ticket&&copyPlanTicket===ticket;
  function acceptTicket(next:MemberTicket,issued=false){rememberTicket(next);setTicket(next);setTicketIssued(issued);rememberMember();}
  async function importTicket(next:MemberTicket){const row=await enterMemberTicket(next);await edit(row);acceptTicket(next);}
  async function rotateTicket(){if(!ticket)return;const r=await issueMemberTicket(ticket.nickname,ticket.token);acceptTicket({...ticket,token:r.token},true);if(r.recoveryCode)setRecoveryReceipt({nickname:ticket.nickname,code:r.recoveryCode});}
@@ -163,7 +175,7 @@ function Home(){
  {activeClanId==='ea36f0150d9e407d9f4329f2'&&Date.now()<Date.parse('2026-10-25T09:00:00+09:00')&&<aside role="note" style={{margin:'0 0 20px',padding:'18px 20px',border:'1px solid #b59150',borderRadius:12,background:'#302b21',color:'#f5dfb5',lineHeight:1.8}}><strong>{t('10월 19일 재화 초기화 안내')}</strong><p style={{margin:'6px 0 0'}}>{t('한국 시간 10월 19일 등록·수정한 기록은 유지했습니다. 이전 기록의 보유 수량·합성 수량과 사진은 초기화했으니 이번 주 재화를 다시 등록해주세요.')}</p><small>{t('닉네임·로그인 정보·소환 레벨·단계는 유지됩니다. 이번 초기화는 일회성 처리입니다.')}</small></aside>}
  {saveComplete&&<section id="save-complete" className="save-complete" role="status" tabIndex={-1}><Check size={28} aria-hidden="true"/><div><h2>{t('재화 등록이 완료됐습니다.')}</h2><p>{saveComplete} · {t('저장된 내용을 클랜 현황에서 확인하세요.')}</p></div><button type="button" className="quiet" onClick={()=>{setSaveComplete('');setDashboardView('mine');requestAnimationFrame(()=>document.getElementById('registration')?.scrollIntoView({behavior:'smooth'}));}}>{t('내 재화 다시 수정')}</button></section>}
  <nav className="dashboard-tabs" aria-label={t("재화 화면 선택")}><button type="button" className={dashboardView==='mine'?'active':''} aria-pressed={dashboardView==='mine'} onClick={()=>setDashboardView('mine')}>{t("내 재화")}</button><button type="button" className={dashboardView==='clan'?'active':''} aria-pressed={dashboardView==='clan'} onClick={()=>setDashboardView('clan')}>{t("클랜 현황")}</button></nav>
- {(dashboardView==='clan'||showMemberLogin)&&<WarSchedule clanId={activeClanId}/>}
+ {(dashboardView==='clan'||showMemberLogin)&&<WarSchedule clanId={activeClanId} canCopyPlans={canCopyPlans}/>}
  {activeClanId==='ea36f0150d9e407d9f4329f2'&&(dashboardView==='clan'||showMemberLogin)&&<TechTreeGuide/>}
  {dashboardView==='mine'&&ticket&&<><MemberTicketCard newlyIssued={ticketIssued} ticket={ticket} clanName={clanName} disabled={busy||saving||loggingIn} onForget={()=>void logoutTicket()} onRotate={rotateTicket}/><ResourceSummary inventory={inventory}/></>}
  {dashboardView==='mine'&&!ticket&&!showMemberLogin&&<button type="button" className="capture-paste" onClick={()=>setShowMemberLogin(true)}>{t('기존 회원 로그인 · QR 티켓 발급')}</button>}
@@ -197,7 +209,7 @@ function Home(){
  {dashboardView==='mine'&&<EmailRecovery disabled={busy||saving} nickname={nickname} credential={ticket?.nickname===nickname?ticket.token:''}/>}
  {emailNotice&&<p role="status">{t(emailNotice)}</p>}
  {dashboardView==='mine'&&<ResourceCalculators key={activeClanId+':mine'} clanId={activeClanId} scope="mine" mountMerge={totalMerge(inventory.mount)} eggMerge={totalMerge(inventory.egg)} skill={quantity(inventory.skill.amount)} mount={quantity(inventory.mount.amount)}/>}
- {dashboardView==='mine'&&!showMemberLogin&&<><WarSchedule clanId={activeClanId}/>{activeClanId==='ea36f0150d9e407d9f4329f2'&&<TechTreeGuide/>}</>}
+ {dashboardView==='mine'&&!showMemberLogin&&<><WarSchedule clanId={activeClanId} canCopyPlans={canCopyPlans}/>{activeClanId==='ea36f0150d9e407d9f4329f2'&&<TechTreeGuide/>}</>}
  {error&&<ConnectionHelp error={error} screen="재화 현황 및 등록" busy={checkingConnection} onRetry={isConnectionError(error)?()=>void reconnect():undefined}/>}{notice&&<div className="message success" role="status"><span>{t(notice)}</span><button type="button" className="notice-close" aria-label={t('안내 닫기')} onClick={()=>setNotice('')}>×</button></div>}
  <ClanBot/>
  <footer>FORGE MASTER <span>{t("클랜 재화 현황 · ")}<a href={import.meta.env.BASE_URL+'#manage='+activeClanId}>{t("클랜장 관리")}</a></span></footer></div>
