@@ -2,6 +2,7 @@ import {useState} from 'react';
 import {CalendarDays,ChevronDown,Download} from 'lucide-react';
 import PhotoPreview from './PhotoPreview';
 import {getLanguage,t,useLanguage} from './lib/i18n';
+import {clanAction} from './lib/api';
 
 const days=[
  {day:1,points:1,tasks:['장비 제작','스킬','던전']},
@@ -15,6 +16,28 @@ export default function WarSchedule({clanId,canCopyPlans=false}:{clanId?:string;
  useLanguage();
  const [copyFeedback,setCopyFeedback]=useState('');
  const [manualCopy,setManualCopy]=useState('');
+ const [authorizedClan,setAuthorizedClan]=useState('');
+ const [pendingNotice,setPendingNotice]=useState('');
+ const [adminPassword,setAdminPassword]=useState('');
+ const [authBusy,setAuthBusy]=useState(false);
+ const [authError,setAuthError]=useState('');
+ const allowed=canCopyPlans||(!!clanId&&authorizedClan===clanId);
+ function selectPlan(message:string){
+  if(allowed){void copyPlan(message);return;}
+  setPendingNotice(message);setAuthError('');setCopyFeedback('');setManualCopy('');
+ }
+ async function authorizeCopy(event:React.FormEvent<HTMLFormElement>){
+  event.preventDefault();
+  if(authBusy||!clanId||!adminPassword)return;
+  setAuthBusy(true);setAuthError('');
+  try{
+   const reply=await clanAction('adminLogin',{clanId,password:adminPassword});
+   if(reply.clan?.id!==clanId||!reply.adminToken)throw Error('클랜장 인증에 실패했습니다.');
+   setAuthorizedClan(clanId);
+   setCopyFeedback('클랜장 인증 완료. 선택한 작전의 복사 버튼을 눌러주세요.');
+  }catch{setAuthError('클랜장 인증에 실패했습니다. 비밀번호 또는 연결 상태를 확인해주세요.');}
+  finally{setAdminPassword('');setAuthBusy(false);}
+ }
 
  async function copyPlan(message:string){
   setCopyFeedback('');
@@ -64,15 +87,24 @@ export default function WarSchedule({clanId,canCopyPlans=false}:{clanId?:string;
      const name=getLanguage()==='en'?target.en:target.label;
      const summary=getLanguage()==='en'?target.english:target.summary;
      return <li key={target.label}>
-      {canCopyPlans?<button type="button" onClick={()=>void copyPlan(`${getLanguage()==='en'?'Plan name':'작전명'} : ${name.split(' · ')[1]}\n${getLanguage()==='en'?summary:target.notice}`)}
-       title={getLanguage()==='en'?'Copy notice':'작전 공지 복사'} style={{background:'transparent',border:0,padding:0,minHeight:44,color:target.color,textAlign:'left',width:'100%',cursor:'pointer'}}>
-       <strong>{name}</strong> <small style={{color:'inherit',fontSize:11,opacity:.85}}>{getLanguage()==='en'?'Copy':'복사'}</small><br/>{summary}
-      </button>:<span style={{color:target.color}}><strong>{name}</strong><br/>{summary}</span>}
+      <button type="button" onClick={()=>selectPlan(`${getLanguage()==='en'?'Plan name':'작전명'} : ${name.split(' · ')[1]}\n${getLanguage()==='en'?summary:target.notice}`)}
+       title={allowed?'작전 공지 복사':'클랜장 인증 후 복사'} style={{background:'transparent',border:0,padding:0,minHeight:44,color:target.color,textAlign:'left',width:'100%',cursor:'pointer'}}>
+       <strong>{name}</strong> <small style={{color:'inherit',fontSize:11,opacity:.85}}>{allowed?(getLanguage()==='en'?'Copy':'복사'):(getLanguage()==='en'?'Admin only':'클랜장 전용')}</small><br/>{summary}
+      </button>
      </li>;
     })}</ul>
+    {pendingNotice&&!allowed&&<form onSubmit={authorizeCopy} style={{display:'grid',gap:8,padding:12,border:'1px solid currentColor',borderRadius:8}}>
+     <strong>작전 공지 복사 · 클랜장 인증</strong>
+     <label>클랜장 비밀번호<input type="password" autoComplete="current-password" required value={adminPassword} disabled={authBusy} onChange={event=>setAdminPassword(event.currentTarget.value)}/></label>
+     <button type="submit" disabled={authBusy||!adminPassword}>{authBusy?'인증 중…':'클랜장 인증'}</button>
+     <button type="button" disabled={authBusy} onClick={()=>{setPendingNotice('');setAdminPassword('');setAuthError('');}}>취소</button>
+     {authError&&<p role="alert">{authError}</p>}
+    </form>}
+    {pendingNotice&&allowed&&<button type="button" onClick={()=>{void copyPlan(pendingNotice);setPendingNotice('');}}>선택한 작전 공지 복사</button>}
     {copyFeedback&&<p role="status">{copyFeedback}</p>}
     {manualCopy&&<label>
      {getLanguage()==='en'?'Select and copy this message.':'아래 문구를 선택해 복사하세요.'}
+     <button type="button" onClick={()=>void copyPlan(manualCopy)}>다시 복사</button>
      <textarea readOnly value={manualCopy} rows={4} autoFocus onFocus={event=>event.currentTarget.select()}/>
     </label>}
    </>}
