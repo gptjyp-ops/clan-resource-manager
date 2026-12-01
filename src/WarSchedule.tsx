@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {CalendarDays,ChevronDown,Download} from 'lucide-react';
 import PhotoPreview from './PhotoPreview';
 import {getLanguage,t,useLanguage} from './lib/i18n';
@@ -15,6 +15,9 @@ const days=[
 export default function WarSchedule({clanId,canCopyPlans=false}:{clanId?:string;canCopyPlans?:boolean}){
  useLanguage();
  const [copyFeedback,setCopyFeedback]=useState('');
+ const [copiedMessage,setCopiedMessage]=useState('');
+ const copyAttempt=useRef(0);
+ useEffect(()=>{if(!copiedMessage)return;const timer=window.setTimeout(()=>{setCopiedMessage('');setCopyFeedback('');},3000);return()=>window.clearTimeout(timer);},[copiedMessage]);
  const [manualCopy,setManualCopy]=useState('');
  const [authorizedClan,setAuthorizedClan]=useState('');
  const [pendingNotice,setPendingNotice]=useState('');
@@ -40,9 +43,11 @@ export default function WarSchedule({clanId,canCopyPlans=false}:{clanId?:string;
  }
 
  async function copyPlan(message:string){
+  const attempt=++copyAttempt.current;
   setCopyFeedback('');
   setManualCopy('');
-  const success=()=>setCopyFeedback(getLanguage()==='en'?'Copied. Paste into KakaoTalk.':'복사했어요. 카카오톡에 붙여넣으세요.');
+  setCopiedMessage('');
+  const success=()=>{if(attempt!==copyAttempt.current)return;setCopiedMessage(message);setCopyFeedback(getLanguage()==='en'?'Copied. Paste into KakaoTalk.':'복사 완료! 카카오톡에 붙여넣으세요.');};
   try{
    if(!navigator.clipboard?.writeText)throw Error('Clipboard API unavailable');
    await navigator.clipboard.writeText(message);
@@ -64,7 +69,7 @@ export default function WarSchedule({clanId,canCopyPlans=false}:{clanId?:string;
     copied=document.execCommand('copy');
    }catch{ /* Keep the visible manual-copy fallback. */ }
    finally{field.remove();if(previous instanceof HTMLElement)previous.focus();}
-   if(copied)success();else setManualCopy(message);
+   if(copied)success();else if(attempt===copyAttempt.current){setManualCopy(message);setCopyFeedback(getLanguage()==='en'?'Copy failed. Please retry.':'자동 복사에 실패했습니다. 다시 복사해주세요.');}
   }
  }
  if(clanId==='02df2b6670884e209ab6bc4d'){
@@ -86,10 +91,12 @@ export default function WarSchedule({clanId,canCopyPlans=false}:{clanId?:string;
     <ul style={{display:'grid',gap:6}}>{targets.map(target=>{
      const name=getLanguage()==='en'?target.en:target.label;
      const summary=getLanguage()==='en'?target.english:target.summary;
+     const message=`${getLanguage()==='en'?'Plan name':'작전명'} : ${name.split(' · ')[1]}\n${getLanguage()==='en'?summary:target.notice}`;
+     const copied=allowed&&copiedMessage===message;
      return <li key={target.label}>
-      <button type="button" onClick={()=>selectPlan(`${getLanguage()==='en'?'Plan name':'작전명'} : ${name.split(' · ')[1]}\n${getLanguage()==='en'?summary:target.notice}`)}
+      <button type="button" onClick={()=>selectPlan(message)}
        title={allowed?'작전 공지 복사':'클랜장 인증 후 복사'} style={{background:'transparent',border:0,padding:0,minHeight:44,color:target.color,textAlign:'left',width:'100%',cursor:'pointer'}}>
-       <strong>{name}</strong> <small style={{color:'inherit',fontSize:11,opacity:.85}}>{allowed?(getLanguage()==='en'?'Copy':'복사'):(getLanguage()==='en'?'Admin only':'클랜장 전용')}</small><br/>{summary}
+       <strong>{name}</strong> <small role="status" style={{color:copied?'#86efac':'inherit',fontSize:12,fontWeight:copied?700:400,opacity:copied?1:.85,background:copied?'#14532d':'transparent',borderRadius:4,padding:copied?'3px 6px':0}}>{copied?(getLanguage()==='en'?'✓ Copied':'✓ 복사 완료'):allowed?(getLanguage()==='en'?'Copy':'복사'):(getLanguage()==='en'?'Admin only':'클랜장 전용')}</small><br/>{summary}
       </button>
      </li>;
     })}</ul>
