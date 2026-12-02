@@ -76,7 +76,8 @@ const eliteSheet={
  getRange:()=>({getValues:()=>eliteRows.map(row=>[...row])}),
  getRangeList:cells=>({setValue:value=>cells.forEach(cell=>{eliteRows[Number(cell.slice(1))-2][1]=value;})}),
 };
-context.SpreadsheetApp.openById=()=>({getSheetByName:()=>eliteSheet});
+let eliteArchive=null;
+context.SpreadsheetApp.openById=()=>({getSheetByName:name=>name.startsWith('removed_')?eliteArchive:eliteSheet});
 context.Date=class extends Date { static now(){return nextMonday;} };
 assert.equal(context.manualWeek_(nextMonday-1),previousMonday);
 assert.equal(context.manualWeek_(nextMonday),nextMonday);
@@ -90,3 +91,10 @@ assert.throws(()=>context.manualRegistration_('manualRename',{...renameElite,ros
 context.manualRegistration_('manualRename',renameElite,eliteId);
 assert.equal(listElite()[0].nickname,'Renamed');
 assert.equal(eliteRows[0][2],'{"skill":"12.5k"}');
+
+const removedAt='2026-12-07T00:02:00.000Z';
+eliteArchive={getLastRow:()=>3,getRange:()=>({getValues:()=>['RENAMED','Current'].map(name=>[JSON.stringify(name),null,null,null,null,null,null,null,removedAt])})};
+assert.deepEqual(listElite(),[]);
+eliteRows.push([nextMonday,'"Current"','{"skill":"8k"}','2026-12-07T00:03:00.000Z','']);
+assert.equal(listElite().length,1);
+assert.equal(listElite()[0].amounts.skill,'8k');

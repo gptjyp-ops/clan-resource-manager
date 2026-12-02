@@ -251,6 +251,14 @@ function manualRegistration_(op,p,clanId) {
  var name='weekly_manual_'+clanId;
  var sheet=book.getSheetByName(name);
  var rows=sheet&&sheet.getLastRow()>1?sheet.getRange(2,1,sheet.getLastRow()-1,5).getValues():[];
+ // The administrator's member archive also applies to Elite's weekly roster.
+ var removed=book.getSheetByName('removed_'+clanId),removedAt=new Map();
+ if(removed&&removed.getLastRow()>1){
+  removed.getRange(2,1,removed.getLastRow()-1,9).getValues().forEach(function(row){
+   var key=JSON.parse(row[0]).toLowerCase(),stamp=Date.parse(row[8]);
+   if(Number.isFinite(stamp))removedAt.set(key,Math.max(removedAt.get(key)||0,stamp));
+  });
+ }
  var roster=new Map();
  var active=[];
  rows.forEach(function(row,index){
@@ -258,6 +266,7 @@ function manualRegistration_(op,p,clanId) {
   var nickname=JSON.parse(row[1]);
   var entry={row:row,index:index,nickname:nickname};
   var key=nickname.toLowerCase();
+  if(removedAt.has(key)&&!(Date.parse(row[3])>removedAt.get(key)))return;
   var previous=roster.get(key);
   if(!previous||Number(row[0])>=Number(previous.row[0]))roster.set(key,entry);
   if(Number(row[0])===week)active.push(entry);
@@ -276,9 +285,10 @@ function manualRegistration_(op,p,clanId) {
   var newNickname=typeof p.newNickname==='string'?p.newNickname.trim().normalize('NFKC'):'';
   if(!newNickname||newNickname.length>24)throw Error('게임 닉네임은 1~24자로 입력해주세요.');
   if(newNickname===nickname)return {ok:true};
+  if(removedAt.has(newNickname.toLowerCase())&&Date.parse(original.row[3])<=removedAt.get(newNickname.toLowerCase()))throw Error('삭제 이력이 있는 닉네임입니다. 새로 등록해주세요.');
   if(newNickname.toLowerCase()!==nickname.toLowerCase()&&roster.has(newNickname.toLowerCase()))throw Error('이미 등록된 닉네임입니다.');
   var cells=rows.reduce(function(list,row,index){
-   if(!row[4]&&JSON.parse(row[1]).toLowerCase()===nickname.toLowerCase())list.push('B'+(index+2));
+   if(!row[4]&&JSON.parse(row[1]).toLowerCase()===nickname.toLowerCase()&&(!removedAt.has(nickname.toLowerCase())||Date.parse(row[3])>removedAt.get(nickname.toLowerCase())))list.push('B'+(index+2));
    return list;
   },[]);
   sheet.getRangeList(cells).setValue(JSON.stringify(newNickname));
