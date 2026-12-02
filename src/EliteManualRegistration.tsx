@@ -25,7 +25,7 @@ function displayAmount(key:string,value:string|undefined){
  return usesK(key)?`${count/1000}K`:count.toLocaleString('ko-KR');
 }
 const isWaiting=(row:Registration)=>summonGroups.some(group=>row.amounts[`${group}Waiting`]==='yes');
-type Registration={nickname:string;amounts:Partial<Record<typeof fields[number][0]|AscensionField,string>>;submittedAt:string};
+type Registration={nickname:string;amounts:Partial<Record<typeof fields[number][0]|AscensionField,string>>;submittedAt:string;rosterVersion?:string};
 
 function RegistrationGem({amounts}:{amounts:Registration['amounts']}){
  if(!fields.every(([key])=>amounts[key]?.trim()))return null;
@@ -51,6 +51,8 @@ export default function EliteManualRegistration(){
  const [error,setError]=useState('');
  const [notice,setNotice]=useState('');
  const [pending,setPending]=useState<Registration|null>(null);
+ const [editing,setEditing]=useState<Registration|null>(null);
+ const [newNickname,setNewNickname]=useState('');
 
  function selectResourcePage(index:number){
   const page=resourcePages[index];
@@ -69,6 +71,7 @@ export default function EliteManualRegistration(){
    return value?.trim()?quantity(value):null;
   };
   return [...matchingRows].sort((a,b)=>{
+   if(key==='unregistered')return Number(Boolean(a.submittedAt))-Number(Boolean(b.submittedAt));
    if(key==='waiting')return Number(isWaiting(b))-Number(isWaiting(a));
    const first=sortAmount(a),second=sortAmount(b);
    if(first===null||second===null)return Number(first===null)-Number(second===null);
@@ -115,6 +118,16 @@ export default function EliteManualRegistration(){
   await run(async()=>{
    await clanAction('manualCancel',{adminToken,nickname:row.nickname,submittedAt:row.submittedAt});
    setPending(null);setNotice(row.nickname+'님의 이번 주 등록을 취소했습니다.');
+   await refresh();
+  });
+ }
+ async function rename(event:FormEvent<HTMLFormElement>){
+  event.preventDefault();
+  if(!editing)return;
+  await run(async()=>{
+   await clanAction('manualRename',{adminToken,nickname:editing.nickname,newNickname,rosterVersion:editing.rosterVersion});
+   setEditing(null);
+   setNotice('닉네임을 수정했습니다.');
    await refresh();
   });
  }
@@ -209,6 +222,7 @@ export default function EliteManualRegistration(){
    {rows.length>0&&<label className="number-field"><span>등록 재화 정렬</span>
     <select value={sortBy} onChange={e=>setSortBy(e.target.value)}>
      <option value="waiting">승천대기 우선</option>
+     <option value="unregistered">미등록 우선</option>
      {fields.map(([key,label])=><option key={key} value={key}>{label}</option>)}
     </select>
    </label>}
@@ -229,7 +243,7 @@ export default function EliteManualRegistration(){
     if(index!==activeResourcePage.current)selectResourcePage(index);
    }}>
     {[...resourcePages,{label:"전체 재화",fields}].map(({label,fields:line})=>{
-     const pageSortBy=line===fields||line.some(([key])=>key===sortBy)?sortBy:line[0][0];
+     const pageSortBy=sortBy==='unregistered'||line===fields||line.some(([key])=>key===sortBy)?sortBy:line[0][0];
      const pageDirection=pageSortBy===sortBy?sortDirection:'descending';
      const rankedRows=rankRows(pageSortBy,pageDirection);
      return <section className={line===fields?"elite-resource-page elite-resource-overview":"elite-resource-page"} key={label} aria-label={label}>
@@ -242,7 +256,9 @@ export default function EliteManualRegistration(){
        </th>)}</tr></thead>
        <tbody>{rankedRows.map((row,index)=><tr key={row.nickname}>
         <th scope="row"><span className="elite-member-name"><span className="elite-member-order">{index+1}</span><span>{row.nickname}<RegistrationGem amounts={row.amounts}/></span></span>
-         {adminToken&&<button type="button" disabled={busy} onClick={()=>setPending(row)}>등록 취소</button>}
+         {row.rosterVersion&&!row.submittedAt&&<small className="elite-waiting">미등록</small>}
+         {adminToken&&row.rosterVersion&&<button type="button" disabled={busy} onClick={()=>{setPending(null);setEditing(row);setNewNickname(row.nickname);}}>닉네임 수정</button>}
+         {adminToken&&row.submittedAt&&<button type="button" disabled={busy} onClick={()=>{setEditing(null);setPending(row);}}>등록 취소</button>}
         </th>
         {line.map(([key])=><td key={key} data-sorted={pageSortBy===key}>
          <strong>{displayAmount(key,row.amounts[key])}</strong>
@@ -257,12 +273,17 @@ export default function EliteManualRegistration(){
     })}
    </div>
    </>}
+   {editing&&<form onSubmit={rename}>
+    <label>{editing.nickname} 님의 새 닉네임 <input required maxLength={24} value={newNickname} onChange={e=>setNewNickname(e.target.value)}/></label>
+    <button disabled={busy}>닉네임 저장</button>
+    <button type="button" disabled={busy} onClick={()=>setEditing(null)}>닫기</button>
+   </form>}
    {pending&&<div role="group" aria-label="등록 취소 확인"><p>{pending.nickname}님의 이번 주 등록을 취소할까요?</p>
     <button type="button" disabled={busy} onClick={()=>void cancel(pending)}>등록 취소 확인</button>
     <button type="button" disabled={busy} onClick={()=>setPending(null)}>닫기</button>
    </div>}
    <details><summary>클랜장 관리</summary>
-    {adminToken?<button type="button" disabled={busy} onClick={()=>{setAdminToken('');setPending(null);}}>클랜장 관리 닫기</button>:
+    {adminToken?<button type="button" disabled={busy} onClick={()=>{setAdminToken('');setPending(null);setEditing(null);}}>클랜장 관리 닫기</button>:
     <form onSubmit={login}><label>클랜장 비밀번호 <input type="password" required value={password} onChange={e=>setPassword(e.target.value)}/></label>
     <button disabled={busy}>클랜장 로그인</button></form>}
    </details>

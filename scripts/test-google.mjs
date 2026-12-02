@@ -61,3 +61,32 @@ assert.equal(context.receiveClientError_(report),'duplicate');
 assert.equal(reportRows.length,2);
 assert.equal(JSON.parse(properties.get('CRM_CLIENT_DAILY')).count,1);
 assert.equal(context.receiveClientError_({...report,id:crypto.randomUUID()}),'saved');
+
+// Elite keeps its roster across the Monday 09:00 KST rollover.
+const eliteId='f768d7c5332948cbb1f7ec5f';
+const nextMonday=Date.parse('2026-12-07T00:00:00Z');
+const previousMonday=nextMonday-7*24*60*60*1000;
+const submittedAt='2026-12-06T12:00:00.000Z';
+const eliteRows=[
+ [previousMonday,'"Previous"', '{"skill":"12.5k"}',submittedAt,''],
+ [nextMonday,'"Current"', '{"skill":"3k"}','2026-12-07T00:01:00.000Z',''],
+];
+const eliteSheet={
+ getLastRow:()=>eliteRows.length+1,
+ getRange:()=>({getValues:()=>eliteRows.map(row=>[...row])}),
+ getRangeList:cells=>({setValue:value=>cells.forEach(cell=>{eliteRows[Number(cell.slice(1))-2][1]=value;})}),
+};
+context.SpreadsheetApp.openById=()=>({getSheetByName:()=>eliteSheet});
+context.Date=class extends Date { static now(){return nextMonday;} };
+assert.equal(context.manualWeek_(nextMonday-1),previousMonday);
+assert.equal(context.manualWeek_(nextMonday),nextMonday);
+const listElite=()=>JSON.parse(JSON.stringify(context.manualRegistration_('manualList',{},eliteId))).manualRecords;
+assert.deepEqual(listElite()[0],{nickname:'Previous',amounts:{},submittedAt:'',rosterVersion:submittedAt});
+assert.equal(listElite()[1].amounts.skill,'3k');
+const renameElite={nickname:'Previous',newNickname:'Renamed',rosterVersion:submittedAt};
+assert.throws(()=>context.clanOperation_({operation:'manualRename',clanId:eliteId,...renameElite}));
+assert.throws(()=>context.manualRegistration_('manualRename',{...renameElite,newNickname:'CURRENT'},eliteId),/이미 등록된/);
+assert.throws(()=>context.manualRegistration_('manualRename',{...renameElite,rosterVersion:'old'},eliteId),/변경되었습니다/);
+context.manualRegistration_('manualRename',renameElite,eliteId);
+assert.equal(listElite()[0].nickname,'Renamed');
+assert.equal(eliteRows[0][2],'{"skill":"12.5k"}');

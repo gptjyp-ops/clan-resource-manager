@@ -251,12 +251,40 @@ function manualRegistration_(op,p,clanId) {
  var name='weekly_manual_'+clanId;
  var sheet=book.getSheetByName(name);
  var rows=sheet&&sheet.getLastRow()>1?sheet.getRange(2,1,sheet.getLastRow()-1,5).getValues():[];
- var active=rows.map(function(row,index){return {row:row,index:index};}).filter(function(entry){return Number(entry.row[0])===week&&!entry.row[4];});
- if(op==='manualList')return {ok:true,manualMergeCounts:true,manualAscension:true,manualRecords:active.map(function(entry){return {nickname:JSON.parse(entry.row[1]),amounts:JSON.parse(entry.row[2]),submittedAt:String(entry.row[3])};})};
+ var roster=new Map();
+ var active=[];
+ rows.forEach(function(row,index){
+  if(row[4])return;
+  var nickname=JSON.parse(row[1]);
+  var entry={row:row,index:index,nickname:nickname};
+  var key=nickname.toLowerCase();
+  var previous=roster.get(key);
+  if(!previous||Number(row[0])>=Number(previous.row[0]))roster.set(key,entry);
+  if(Number(row[0])===week)active.push(entry);
+ });
+ if(op==='manualList')return {ok:true,manualMergeCounts:true,manualAscension:true,manualRecords:Array.from(roster.values()).map(function(entry){
+  var registered=Number(entry.row[0])===week;
+  return {nickname:entry.nickname,amounts:registered?JSON.parse(entry.row[2]):{},submittedAt:registered?String(entry.row[3]):'',rosterVersion:String(entry.row[3])};
+ })};
  if(typeof p.nickname!=='string')throw Error('게임 닉네임을 입력해주세요.');
  var nickname=p.nickname.trim().normalize('NFKC');
  if(!nickname||nickname.length>24)throw Error('게임 닉네임은 1~24자로 입력해주세요.');
  var existing=active.find(function(entry){return JSON.parse(entry.row[1]).toLowerCase()===nickname.toLowerCase();});
+ if(op==='manualRename'){
+  var original=roster.get(nickname.toLowerCase());
+  if(!original||String(original.row[3])!==p.rosterVersion||original.nickname!==nickname)throw Error('등록 내역이 변경되었습니다. 새로고침해주세요.');
+  var newNickname=typeof p.newNickname==='string'?p.newNickname.trim().normalize('NFKC'):'';
+  if(!newNickname||newNickname.length>24)throw Error('게임 닉네임은 1~24자로 입력해주세요.');
+  if(newNickname===nickname)return {ok:true};
+  if(newNickname.toLowerCase()!==nickname.toLowerCase()&&roster.has(newNickname.toLowerCase()))throw Error('이미 등록된 닉네임입니다.');
+  var cells=rows.reduce(function(list,row,index){
+   if(!row[4]&&JSON.parse(row[1]).toLowerCase()===nickname.toLowerCase())list.push('B'+(index+2));
+   return list;
+  },[]);
+  sheet.getRangeList(cells).setValue(JSON.stringify(newNickname));
+  SpreadsheetApp.flush();
+  return {ok:true};
+ }
  if(op==='manualCancel'){
   if(!existing||String(existing.row[3])!==p.submittedAt)throw Error('등록 내역이 변경되었습니다. 새로고침해주세요.');
   sheet.getRange(existing.index+2,5).setValue(new Date().toISOString());
@@ -385,7 +413,7 @@ function clanOperation_(p){
    PropertiesService.getScriptProperties().setProperty(directInviteProperty_(found.row[0]),hash_(code,String(found.row[2])));
    return {ok:true,inviteCode:code};
   }
-  if(op==='manualCancel')return manualRegistration_(op,p,String(found.row[0]));
+  if(op==='manualCancel'||op==='manualRename')return manualRegistration_(op,p,String(found.row[0]));
   if(op==='adminTicketInfo'){var binding=adminQrBinding_(found.row[0]);return {ok:true,adminTicketNickname:binding&&adminQrSessionValid_(found,hash_(JSON.stringify(binding),'admin-qr-binding'))?binding.nickname:''};}
   if(op==='bindAdminTicket'){
    var ticketClan=clanFrom_(found.row);ticketEnter_({nickname:p.nickname,token:p.ticketToken},ticketClan);
