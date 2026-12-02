@@ -98,3 +98,15 @@ assert.deepEqual(listElite(),[]);
 eliteRows.push([nextMonday,'"Current"','{"skill":"8k"}','2026-12-07T00:03:00.000Z','']);
 assert.equal(listElite().length,1);
 assert.equal(listElite()[0].amounts.skill,'8k');
+
+// Elite's official members appear before their first manual registration.
+const eliteMembers={getLastRow:()=>3,getRange:()=>({getValues:()=>[['"pty"'],['"current"']]})};
+const linkedElite=JSON.parse(JSON.stringify(context.manualRegistration_('manualList',{},eliteId,eliteMembers))).manualRecords;
+assert.deepEqual(linkedElite.map(row=>row.nickname),['Current','pty']);
+assert.deepEqual(linkedElite[1],{nickname:'pty',amounts:{},submittedAt:''});
+const removeElite={operation:'manualRemove',clanId:eliteId,nickname:'Current',confirmNickname:'Current',rosterVersion:eliteRows.at(-1)[3]};
+assert.throws(()=>context.clanOperation_(removeElite));
+assert.throws(()=>context.manualRegistration_('manualRemove',removeElite,eliteId,eliteMembers),/클랜원 목록/);
+eliteSheet.getRangeList=cells=>({setValue:value=>cells.forEach(cell=>{eliteRows[Number(cell.slice(1))-2][4]=value;})});
+context.manualRegistration_('manualRemove',removeElite,eliteId);
+assert.deepEqual(listElite(),[]);

@@ -244,7 +244,7 @@ function manualWeek_(now) {
  var day=new Date(now);
  return Date.UTC(day.getUTCFullYear(),day.getUTCMonth(),day.getUTCDate()-((day.getUTCDay()+6)%7));
 }
-function manualRegistration_(op,p,clanId) {
+function manualRegistration_(op,p,clanId,memberSheet) {
  if(!weeklyManualClan_(clanId))throw Error('수기 등록을 지원하지 않는 클랜입니다.');
  var week=manualWeek_(Date.now());
  var book=SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));
@@ -271,14 +271,34 @@ function manualRegistration_(op,p,clanId) {
   if(!previous||Number(row[0])>=Number(previous.row[0]))roster.set(key,entry);
   if(Number(row[0])===week)active.push(entry);
  });
- if(op==='manualList')return {ok:true,manualMergeCounts:true,manualAscension:true,manualRecords:Array.from(roster.values()).map(function(entry){
-  var registered=Number(entry.row[0])===week;
-  return {nickname:entry.nickname,amounts:registered?JSON.parse(entry.row[2]):{},submittedAt:registered?String(entry.row[3]):'',rosterVersion:String(entry.row[3])};
- })};
+ if(op==='manualList'){
+  var records=Array.from(roster.values()).map(function(entry){
+   var registered=Number(entry.row[0])===week;
+   return {nickname:entry.nickname,amounts:registered?JSON.parse(entry.row[2]):{},submittedAt:registered?String(entry.row[3]):'',rosterVersion:String(entry.row[3])};
+  });
+  var names=new Set(roster.keys());
+  if(memberSheet)rows_(memberSheet).forEach(function(row){
+   var name=JSON.parse(row[0]),key=name.toLowerCase();
+   if(names.has(key))return;
+   names.add(key);
+   records.push({nickname:name,amounts:{},submittedAt:''});
+  });
+  return {ok:true,manualMergeCounts:true,manualAscension:true,manualRecords:records};
+ }
  if(typeof p.nickname!=='string')throw Error('게임 닉네임을 입력해주세요.');
  var nickname=p.nickname.trim().normalize('NFKC');
  if(!nickname||nickname.length>24)throw Error('게임 닉네임은 1~24자로 입력해주세요.');
  var existing=active.find(function(entry){return JSON.parse(entry.row[1]).toLowerCase()===nickname.toLowerCase();});
+ if(op==='manualRemove'){
+  var key=nickname.toLowerCase(),target=roster.get(key);
+  if(!target||target.nickname!==nickname||String(target.row[3])!==p.rosterVersion||p.confirmNickname!==nickname)throw Error('등록 내역이 변경되었습니다. 새로고침해주세요.');
+  if(memberSheet&&rows_(memberSheet).some(function(row){return JSON.parse(row[0]).toLowerCase()===key;}))throw Error('클랜원 목록이 변경되었습니다. 새로고침해주세요.');
+  var cells=[];
+  rows.forEach(function(row,index){if(!row[4]&&JSON.parse(row[1]).toLowerCase()===key)cells.push('E'+(index+2));});
+  sheet.getRangeList(cells).setValue(new Date().toISOString());
+  SpreadsheetApp.flush();
+  return {ok:true};
+ }
  if(op==='manualRename'){
   var original=roster.get(nickname.toLowerCase());
   if(!original||String(original.row[3])!==p.rosterVersion||original.nickname!==nickname)throw Error('등록 내역이 변경되었습니다. 새로고침해주세요.');
@@ -343,7 +363,7 @@ function clanOperation_(p){
   if(op==='manualList'||op==='manualSubmit'){
    var manualClan=authorizeClan_(p);
    if(!entrySettings_(manualClan.id))throw Error('클랜 입장 비밀번호 설정이 필요합니다.');
-   return manualRegistration_(op,p,manualClan.id);
+   return manualRegistration_(op,p,manualClan.id,op==='manualList'&&weeklyManualClan_(manualClan.id)?sheet_(manualClan):null);
   }
   if(op==='createClan'||op==='claimLegacy'){
    var name=clanName_(p.name),server=clanServer_(p.server),password=clanPassword_(p.password),s=registry_(),rows=clanRows_(s);
@@ -423,6 +443,7 @@ function clanOperation_(p){
    PropertiesService.getScriptProperties().setProperty(directInviteProperty_(found.row[0]),hash_(code,String(found.row[2])));
    return {ok:true,inviteCode:code};
   }
+  if(op==='manualRemove')return manualRegistration_(op,p,String(found.row[0]),sheet_(clanFrom_(found.row)));
   if(op==='manualCancel'||op==='manualRename')return manualRegistration_(op,p,String(found.row[0]));
   if(op==='adminTicketInfo'){var binding=adminQrBinding_(found.row[0]);return {ok:true,adminTicketNickname:binding&&adminQrSessionValid_(found,hash_(JSON.stringify(binding),'admin-qr-binding'))?binding.nickname:''};}
   if(op==='bindAdminTicket'){

@@ -131,6 +131,21 @@ export default function EliteManualRegistration(){
    await refresh();
   });
  }
+ async function remove(row:Registration){
+  await run(async()=>{
+   const result=await clanAction('adminMembers',{adminToken});
+   if(!result.memberRecords)throw Error('클랜원 목록을 확인하지 못했습니다.');
+   const member=result.memberRecords.find(item=>item.nickname.toLowerCase()===row.nickname.toLowerCase());
+   if(!window.confirm(row.nickname+' 님을 클랜원 목록과 등록 현황에서 삭제할까요?'))return;
+   if(member){
+    await clanAction('removeMember',{adminToken,nickname:member.nickname,confirmNickname:member.nickname,expectedUpdatedAt:member.updated_at});
+   }else{
+    await clanAction('manualRemove',{adminToken,nickname:row.nickname,confirmNickname:row.nickname,rosterVersion:row.rosterVersion});
+   }
+   await refresh();
+   setNotice(row.nickname+' 님을 명단에서 삭제했습니다.');
+  });
+ }
  return <main className="elite-manual"><div className="workspace">
   <section className="panel registration">
    <h1>ELITE KOR 재화 등록</h1>
@@ -256,7 +271,7 @@ export default function EliteManualRegistration(){
        </th>)}</tr></thead>
        <tbody>{rankedRows.map((row,index)=><tr key={row.nickname}>
         <th scope="row"><span className="elite-member-name"><span className="elite-member-order">{index+1}</span><span>{row.nickname}<RegistrationGem amounts={row.amounts}/></span></span>
-         {row.rosterVersion&&!row.submittedAt&&<small className="elite-waiting">미등록</small>}
+         {!row.submittedAt&&<small className="elite-waiting">미등록</small>}
          {adminToken&&row.rosterVersion&&<button type="button" disabled={busy} onClick={()=>{setPending(null);setEditing(row);setNewNickname(row.nickname);}}>닉네임 수정</button>}
          {adminToken&&row.submittedAt&&<button type="button" disabled={busy} onClick={()=>{setEditing(null);setPending(row);}}>등록 취소</button>}
         </th>
@@ -283,7 +298,8 @@ export default function EliteManualRegistration(){
     <button type="button" disabled={busy} onClick={()=>setPending(null)}>닫기</button>
    </div>}
    <details><summary>클랜장 관리</summary>
-    {adminToken?<button type="button" disabled={busy} onClick={()=>{setAdminToken('');setPending(null);setEditing(null);}}>클랜장 관리 닫기</button>:
+    {adminToken?<><button type="button" disabled={busy} onClick={()=>{setAdminToken('');setPending(null);setEditing(null);}}>클랜장 관리 닫기</button>
+     <ul>{rows.map(row=><li key={row.nickname}>{row.nickname} <button type="button" disabled={busy} onClick={()=>void remove(row)}>클랜원 삭제</button></li>)}</ul></>:
     <form onSubmit={login}><label>클랜장 비밀번호 <input type="password" required value={password} onChange={e=>setPassword(e.target.value)}/></label>
     <button disabled={busy}>클랜장 로그인</button></form>}
    </details>
