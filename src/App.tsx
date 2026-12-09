@@ -68,6 +68,8 @@ function Home(){
  const potatoRegistration=activeClanId==='ea36f0150d9e407d9f4329f2';
  const [potatoRoster,setPotatoRoster]=useState<import('./lib/api').PotatoMember[]|null>(null);
  const [rosterName,setRosterName]=useState('');
+ const [rosterLoadFailed,setRosterLoadFailed]=useState(false);
+ const [rosterRequest,setRosterRequest]=useState(0);
  const [passwordEnrollment,setPasswordEnrollment]=useState(false);
  const rosterMember=potatoRoster?.find(member=>member.nickname===rosterName);
  const canEnroll=!!rosterMember&&!rosterMember.accounts.length;
@@ -93,8 +95,15 @@ function Home(){
 
  useEffect(()=>{
   if(!potatoRegistration||!googleEnabled)return;
-  void clanAction('potatoMemberRoster').then(reply=>setPotatoRoster(reply.potatoRoster??null)).catch(()=>{});
- },[potatoRegistration]);
+  let active=true;
+  void clanAction('potatoMemberRoster').then(reply=>{
+   if(!active)return;
+   const roster=reply.potatoRoster;
+   if(roster?.length)setPotatoRoster(roster);
+   else setRosterLoadFailed(true);
+  }).catch(()=>{if(active)setRosterLoadFailed(true);});
+  return ()=>{active=false;};
+ },[potatoRegistration,rosterRequest]);
  const [manualRegistration,setManualRegistration]=useState(false);
  const manual=potatoRegistration&&manualRegistration;
  const [ticket,setTicket]=useState<MemberTicket|null>(()=>savedTicket(activeClanId));
@@ -216,15 +225,16 @@ function Home(){
  {activeClanId==='ea36f0150d9e407d9f4329f2'&&Date.now()<Date.parse('2026-10-25T09:00:00+09:00')&&<aside role="note" style={{margin:'0 0 20px',padding:'18px 20px',border:'1px solid #b59150',borderRadius:12,background:'#302b21',color:'#f5dfb5',lineHeight:1.8}}><strong>{t('10월 19일 재화 초기화 안내')}</strong><p style={{margin:'6px 0 0'}}>{t('한국 시간 10월 19일 등록·수정한 기록은 유지했습니다. 이전 기록의 보유 수량·합성 수량과 사진은 초기화했으니 이번 주 재화를 다시 등록해주세요.')}</p><small>{t('닉네임·로그인 정보·소환 레벨·단계는 유지됩니다. 이번 초기화는 일회성 처리입니다.')}</small></aside>}
  {saveComplete&&<section id="save-complete" className="save-complete" role="status" tabIndex={-1}><Check size={28} aria-hidden="true"/><div><h2>{t('재화 등록이 완료됐습니다.')}</h2><p>{saveComplete} · {t('저장된 내용을 클랜 현황에서 확인하세요.')}</p></div><button type="button" className="quiet" onClick={()=>{setSaveComplete('');setDashboardView('mine');requestAnimationFrame(()=>document.getElementById('registration')?.scrollIntoView({behavior:'smooth'}));}}>{t('내 재화 다시 수정')}</button></section>}
  <nav className="dashboard-tabs" aria-label={t("재화 화면 선택")}><button type="button" className={dashboardView==='mine'?'active':''} aria-pressed={dashboardView==='mine'} onClick={()=>setDashboardView('mine')}>{t("내 재화")}</button><button type="button" className={dashboardView==='clan'?'active':''} aria-pressed={dashboardView==='clan'} onClick={()=>setDashboardView('clan')}>{t("클랜 현황")}</button></nav>
- {(dashboardView==='clan'||showMemberLogin)&&<WarSchedule clanId={activeClanId} canCopyPlans={canCopyPlans}/>}
- {activeClanId==='ea36f0150d9e407d9f4329f2'&&(dashboardView==='clan'||showMemberLogin)&&<TechTreeGuide/>}
+ {(dashboardView==='clan'||(!potatoRegistration&&showMemberLogin))&&<WarSchedule clanId={activeClanId} canCopyPlans={canCopyPlans}/>}
+ {potatoRegistration&&dashboardView==='clan'&&<TechTreeGuide/>}
  {dashboardView==='mine'&&ticket&&<><MemberTicketCard newlyIssued={ticketIssued} ticket={ticket} clanName={clanName} disabled={busy||saving||loggingIn} onForget={()=>void logoutTicket()} onRotate={rotateTicket}/><ResourceSummary inventory={inventory}/></>}
  {dashboardView==='mine'&&!ticket&&!showMemberLogin&&<button type="button" className="capture-paste" onClick={()=>setShowMemberLogin(true)}>{t('기존 회원 로그인 · QR 티켓 발급')}</button>}
  {dashboardView==='mine'&&!ticket&&<details className="ticket-import"><summary>{t('예전에 발급한 QR 티켓으로 본인 확인')}</summary><TicketImport onImport={importTicket} disabled={busy||saving||loggingIn}/></details>}
- {dashboardView==='mine'&&showMemberLogin&&!ticket&&<><section className="panel member-login"><h2>{t('내 재화 불러오기')}</h2><p className="helper">{t('수정 비밀번호로 로그인하거나, 같은 닉네임·비밀번호로 QR 티켓을 발급할 수 있습니다.')}</p><form onSubmit={potatoRoster?e=>{e.preventDefault();void issueTicketFromPassword();}:loginMine}>{potatoRoster?<><label>게임 닉네임<select required value={rosterName} onChange={e=>{const name=e.target.value;setRosterName(name);setPasswordEnrollment(false);setLoginError('');setLoginName(potatoRoster.find(member=>member.nickname===name)?.accounts[0]||'');}}><option value="">닉네임 선택</option>{potatoRoster.map(member=><option key={member.nickname}>{member.nickname}</option>)}</select></label>{(()=>{const accounts=potatoRoster.find(member=>member.nickname===rosterName)?.accounts??[];return accounts.length>1?<label>기존 등록 이름<select value={loginName} onChange={e=>setLoginName(e.target.value)}>{accounts.map(name=><option key={name}>{name}</option>)}</select></label>:rosterName&&!accounts.length?<div className="save-mode">
+ {dashboardView==='mine'&&showMemberLogin&&!ticket&&<><section className="panel member-login"><h2>{potatoRegistration?'내 닉네임 선택':t('내 재화 불러오기')}</h2>{potatoRegistration&&googleEnabled&&!potatoRoster&&(rosterLoadFailed?<div role="status"><p>클랜원 명단을 불러오지 못했습니다.</p><button type="button" className="capture-paste" onClick={()=>{setRosterLoadFailed(false);setRosterRequest(previous=>previous+1);}}>명단 다시 불러오기</button></div>:<p role="status">클랜원 명단을 불러오는 중입니다.</p>)}<p className="helper">{t('수정 비밀번호로 로그인하거나, 같은 닉네임·비밀번호로 QR 티켓을 발급할 수 있습니다.')}</p><form onSubmit={potatoRoster?e=>{e.preventDefault();void issueTicketFromPassword();}:loginMine}>{potatoRoster?<><label>게임 닉네임<select required value={rosterName} onChange={e=>{const name=e.target.value;setRosterName(name);setPasswordEnrollment(false);setLoginError('');setLoginName(potatoRoster.find(member=>member.nickname===name)?.accounts[0]||'');}}><option value="">닉네임 선택</option>{potatoRoster.map(member=><option key={member.nickname}>{member.nickname}</option>)}</select></label>{(()=>{const accounts=potatoRoster.find(member=>member.nickname===rosterName)?.accounts??[];return accounts.length>1?<label>기존 등록 이름<select value={loginName} onChange={e=>setLoginName(e.target.value)}>{accounts.map(name=><option key={name}>{name}</option>)}</select></label>:rosterName&&!accounts.length?<div className="save-mode">
  <button type="button" disabled={loggingIn||busy||saving} onClick={()=>void enrollWithQr()}>개인 QR 발급 · 자동 로그인</button>
  <button type="button" disabled={loggingIn||busy||saving} onClick={()=>{setNickname(rosterName);setPassword('');setPasswordEnrollment(true);requestAnimationFrame(()=>document.getElementById('registration')?.scrollIntoView({block:'start'}));}}>비밀번호로 등록</button>
  </div>:null;})()}</>:<label>{t('게임 닉네임')}<input required maxLength={24} autoComplete="username" value={loginName} onChange={e=>setLoginName(e.target.value)}/></label>}{!canEnroll&&<><label>{t('본인 수정 비밀번호')}<input required type="password" minLength={6} maxLength={100} autoComplete="current-password" value={loginPassword} onChange={e=>setLoginPassword(e.target.value)}/></label><button type="submit" disabled={busy||saving||loggingIn||(!!potatoRoster&&!loginName)}>{loggingIn?t('불러오는 중…'):potatoRoster?'로그인 · 개인 QR 발급':t('로그인 · 내 재화 보기')}</button><p className="helper">{t('QR 발급 후에도 기존 비밀번호로 로그인할 수 있습니다. 티켓 이미지를 꼭 저장해주세요.')}</p><button type="button" className="capture-paste" disabled={busy||saving||loggingIn} onClick={()=>void issueTicketFromPassword()}>{loggingIn?t('처리 중…'):t('QR 티켓 새로 발급')}</button></>}</form>{loginError&&<p className="message error" role="alert">{loginError}</p>}<EmailRecovery disabled={busy||saving||loggingIn}/><MemberSelfRecovery disabled={busy||saving||loggingIn} receipt={recoveryReceipt} onReceipt={setRecoveryReceipt}/></section><ResourceSummary inventory={inventory}/></>}
+ {potatoRegistration&&dashboardView==='mine'&&showMemberLogin&&<><WarSchedule clanId={activeClanId} canCopyPlans={canCopyPlans}/><TechTreeGuide/></>}
  {dashboardView==='clan'&&<><ResourceSummary totals={totals} counts={groups.map(g=>weeklyRecords.filter(r=>r.details[g].amount!=='').length)} weekly={true} estimated={groups.map(g=>records.some(r=>approximate(r.details[g].amount)))} mergeTotals={(['egg','mount'] as const).map(g=>records.reduce((sum,r)=>sum+(totalMerge(r.details[g])??0),0))} mergeCounts={(['egg','mount'] as const).map(g=>weeklyRecords.filter(r=>totalMerge(r.details[g])!==null).length)}/>
  <div className="merge-summary"><span>{t('이번 주 등록 ')}<strong aria-live="polite">{weeklyRecords.length}{t('명')}</strong></span><span>{t('이번 주 미등록 ')}<strong>{records.length-weeklyRecords.length}{t('명')}</strong></span></div><p className="helper">{weekDate} {potatoRegistration?'00:00':'09:00'} ~ · {potatoRegistration?t('한국 시간 일요일에서 월요일로 넘어가는 자정 기준 · 재화를 하나라도 저장한 회원을 집계합니다. 부분 등록·수정도 포함됩니다.'):t('한국 시간 매주 일요일 오전 9시 기준 · 재화를 하나라도 저장한 회원을 집계합니다. 부분 등록·수정도 포함됩니다.')}{' '}{t('미등록 인원은 기존 등록 명단 기준입니다.')}</p></>}
  {dashboardView==='clan'&&<ResourceCalculators key={activeClanId+':clan'} clanId={activeClanId} scope="clan" skill={records.some(r=>quantity(r.details.skill.amount)!==null)?totals[0]:null} mount={records.some(r=>quantity(r.details.mount.amount)!==null)?totals[2]:null} eggMerge={records.some(r=>totalMerge(r.details.egg)!==null)?records.reduce((sum,r)=>sum+(totalMerge(r.details.egg)??0),0):null} mountMerge={records.some(r=>totalMerge(r.details.mount)!==null)?records.reduce((sum,r)=>sum+(totalMerge(r.details.mount)??0),0):null}/>}
