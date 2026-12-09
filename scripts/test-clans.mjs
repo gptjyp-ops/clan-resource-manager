@@ -405,3 +405,28 @@ const shortInvite=action('issueDirectInvite',{...otherSession,compactInvite:true
 assert.match(shortInvite,/^[a-f0-9]{32}$/);
 assert.equal(redeem(shortInvite,directClan.clan.id).ok,true);
 assert.equal(redeem(shortInvite).ok,false);
+
+// The roster labels may differ from the account names that own saved credentials.
+const potatoAccess={clanId:recoveryId,accessKey:redeem(potatoInvite).entryAccessKey};
+const oldPotato={...payload,nickname:'Old-name',photos:[]};
+assert.equal(call('save',{...potatoAccess,...oldPotato}).ok,true);
+const potatoRoster=makeSheet('potato_member_roster');
+potatoRoster.appendRow(['nickname','existing_alias']);
+potatoRoster.appendRow(['GameName','Old-name']);
+potatoRoster.appendRow(['NewMember','']);
+assert.deepEqual(action('potatoMemberRoster',potatoAccess).potatoRoster,[
+ {nickname:'GameName',accounts:['Old-name']},{nickname:'NewMember',accounts:[]}
+]);
+assert.equal(action('potatoMemberRoster',access(b)).potatoRoster,null);
+assert.equal(call('save',{...potatoAccess,...oldPotato,nickname:'GameName'}).ok,false);
+assert.equal(action('issuePotatoMemberTicket',{...potatoAccess,nickname:'NewMember'}).ok,false);
+assert.equal(action('issuePotatoMemberTicket',{...potatoSession,nickname:'GameName'}).ok,false);
+const newPotato=action('issuePotatoMemberTicket',{...potatoSession,nickname:'NewMember'});
+assert.equal(newPotato.ok,true);
+assert.match(newPotato.token,/^[a-f0-9]{64}$/);
+assert.equal(action('issuePotatoMemberTicket',{...potatoSession,nickname:'NewMember'}).ok,false);
+const newLogin=action('ticketEnter',{...potatoAccess,nickname:'NewMember',token:newPotato.token});
+assert.equal(newLogin.record.updated_at,'');
+assert.equal(newLogin.record.details.skill.amount,'');
+assert.equal(call('save',{...potatoAccess,...oldPotato,nickname:'NewMember',password:newPotato.token}).ok,true);
+assert.equal(call('memberLogin',{...potatoAccess,nickname:'Old-name',password:oldPotato.password}).record.details.skill.amount,'10');
