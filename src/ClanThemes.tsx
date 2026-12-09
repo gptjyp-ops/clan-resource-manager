@@ -3,7 +3,7 @@ import ResourceIcon from './ResourceIcon';
 import {groups} from './lib/inventory';
 import {useEffect,useState,type CSSProperties} from 'react';
 import './clan-themes.css';
-const themes:Record<string,'forge'|'joker'>={ea36f0150d9e407d9f4329f2:'forge','765aa91c6f9f47d4a1211462':'forge',f636de4784dc40eabe6af6af:'forge','5151bc1d842247c3a0e8418a':'joker','40bbda0b48e6412a843c9046':'joker',be8591c5ca3949a1b8289cc9:'joker','8ed832fd882742fbae675672':'joker','02df2b6670884e209ab6bc4d':'joker'};
+const themes:Record<string,'forge'|'joker'|'potato'>={ea36f0150d9e407d9f4329f2:'potato','765aa91c6f9f47d4a1211462':'forge',f636de4784dc40eabe6af6af:'forge','5151bc1d842247c3a0e8418a':'joker','40bbda0b48e6412a843c9046':'joker',be8591c5ca3949a1b8289cc9:'joker','8ed832fd882742fbae675672':'joker','02df2b6670884e209ab6bc4d':'joker'};
 
 export default function ClanThemes() {
  const readTheme = () => {
@@ -22,7 +22,7 @@ export default function ClanThemes() {
   if (!theme) return;
   document.body.dataset.communityTheme = theme;
   const title = document.title;
-  document.title = theme === 'forge' ? '감자 클랜 · 재화관리' : '시펄 · 재화 보관소';
+  document.title = theme !== 'joker' ? '감자 클랜 · 재화관리' : '시펄 · 재화 보관소';
   return () => {
    delete document.body.dataset.communityTheme;
    document.title = title;
@@ -31,13 +31,13 @@ export default function ClanThemes() {
 
  if (!theme) return null;
 
- if (theme === 'forge') {
+ if (theme === 'forge' || theme === 'potato') {
   return <section className="community-banner potato-forge-banner" aria-label="감자 클랜">
    <div className="potato-forge-title"><span>포지마스터</span><h2>감자 클랜 재화관리</h2></div>
    <div className="potato-forge-items" aria-hidden="true">
     {groups.map(group => <div className={`potato-forge-item potato-forge-${group}`} key={group}>
      <ResourceIcon group={group}/>
-     <span className="potato-forge-star">★</span>
+     {theme === 'forge' && <span className="potato-forge-star">★</span>}
     </div>)}
    </div>
   </section>;
