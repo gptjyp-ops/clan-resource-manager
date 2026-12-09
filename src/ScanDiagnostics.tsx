@@ -4,9 +4,12 @@ import {savedAccessKey,googleEnabled} from './lib/api';
 import {saveErrorReport,flushErrorReports} from './lib/error-outbox';
 import {reportText,visibleScanReports,type ScanReport,type ScanReports} from './lib/scan-diagnostics';
 import {photoTitles,type PhotoKind} from './lib/inventory';
+export function isManualMergeCountReport(report:ScanReport){
+ return (report.kind==='eggMerge'||report.kind==='mountMerge')&&report.issues.length>0&&report.issues.every(issue=>issue.field==='selected'&&['OCR-02','OCR-03','OCR-04'].includes(issue.code));
+}
 export function ScanDiagnosticsPanel({reports,latest}:{reports:ScanReports;latest?:PhotoKind}){useLanguage();const visible=visibleScanReports(reports,latest);if(!visible.length)return null;return <section aria-label={t("사진 인식 오류")}>
- {visible.some(report=>report.issues.length>0)&&<h3>{t("사진 인식 오류")}</h3>}
- {visible.map(report=><ScanDiagnostics key={report.kind} report={report}/>)}
+ {visible.some(report=>report.issues.length>0&&!isManualMergeCountReport(report))&&<h3>{t("사진 인식 오류")}</h3>}
+ {visible.map(report=><div key={report.kind} hidden={isManualMergeCountReport(report)}><ScanDiagnostics report={report}/></div>)}
  </section>;}
 export default function ScanDiagnostics({report}:{report:ScanReport}){useLanguage();
  const [copied,setCopied]=useState(false),[manual,setManual]=useState(false);const text=reportText(report);
