@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import crypto from 'node:crypto';
 const props=new Map(),sheets=new Map(),folders=new Map(),files=new Map();
-function makeSheet(name){const rows=[];const sheet={rows,getLastRow:()=>rows.length,setName(n){sheets.delete(name);name=n;sheets.set(n,sheet);},setFrozenRows(){},hideSheet(){sheet.hidden=true;},deleteRow(row){rows.splice(row-1,1);},appendRow:r=>rows.push([...r]),getRange(row,col,count,width){return {getValues:()=>rows.slice(row-1,row-1+count).map(r=>r.slice(col-1,col-1+width)),setValues(values){values.forEach((r,i)=>r.forEach((v,j)=>rows[row-1+i][col-1+j]=v));}};}};sheets.set(name,sheet);return sheet;}
+function makeSheet(name){const rows=[];const sheet={rows,getLastRow:()=>rows.length,getMaxRows:()=>1000,setName(n){sheets.delete(name);name=n;sheets.set(n,sheet);},setFrozenRows(){},hideSheet(){sheet.hidden=true;},deleteRow(row){rows.splice(row-1,1);},appendRow:r=>rows.push([...r]),getRange(row,col,count,width){return {getValues:()=>rows.slice(row-1,row-1+count).map(r=>r.slice(col-1,col-1+width)),setValues(values){values.forEach((r,i)=>r.forEach((v,j)=>(rows[row-1+i]??=[])[col-1+j]=v));}};}};sheets.set(name,sheet);return sheet;}
 const book={getId:()=> 'book',getSheets:()=>[...sheets.values()],getSheetByName:n=>sheets.get(n)||null,insertSheet:n=>makeSheet(n)};makeSheet('Sheet1');
 function makeFolder(){const id=crypto.randomUUID();const folder={getId:()=>id,createFile(blob){const fileId=crypto.randomUUID();const f={getId:()=>fileId,setTrashed(){f.trashed=true;},getBlob:()=>({getBytes:()=>blob.bytes,getContentType:()=>blob.type}),getParents:()=>{let used=false;return {hasNext:()=>!used,next:()=>{used=true;return folder;}};}};files.set(fileId,f);return f;}};folders.set(id,folder);return folder;}
 const context={console:{log(){},error(){}},PropertiesService:{getScriptProperties:()=>({getProperty:k=>props.get(k)||null,setProperty:(k,v)=>props.set(k,v),deleteProperty:k=>props.delete(k)})},Utilities:{getUuid:()=>crypto.randomUUID(),computeHmacSha256Signature:(value,key)=>[...crypto.createHmac('sha256',key).update(value).digest()],base64Decode:s=>[...Buffer.from(s,'base64')],base64Encode:b=>Buffer.from(b).toString('base64'),newBlob:(bytes,type)=>({bytes,type})},LockService:{getScriptLock:()=>({waitLock(){},tryLock:()=>true,releaseLock(){}})},SpreadsheetApp:{create:()=>book,openById:()=>book,flush(){}},DriveApp:{createFolder:()=>makeFolder(),getFolderById:id=>folders.get(id),getFileById:id=>files.get(id)}};
@@ -445,3 +445,11 @@ assert.equal(action('ticketEnter',{...potatoAccess,nickname:'SelfQr',token:selfQ
 assert.equal(call('save',{...potatoAccess,...oldPotato,nickname:'OutsideRoster'}).ok,false);
 assert.equal(call('save',{...potatoAccess,...oldPotato,nickname:'SelfPassword'}).ok,true);
 assert.equal(action('enrollPotatoMemberTicket',{...potatoAccess,nickname:'SelfPassword'}).ok,false);
+
+
+assert.equal(action('addPotatoRosterMembers',{...potatoAccess,nicknames:['FromPhoto']}).ok,false);
+assert.equal(action('addPotatoRosterMembers',{...otherSession,nicknames:['FromPhoto']}).ok,false);
+assert.equal(action('addPotatoRosterMembers',{...potatoSession,nicknames:['Partial','=formula']}).ok,false);
+assert.deepEqual(action('addPotatoRosterMembers',{...potatoSession,nicknames:[' FromPhoto ','fromphoto','old-name','GameName']}).addedNicknames,['FromPhoto']);
+assert.equal(action('potatoMemberRoster',potatoAccess).potatoRoster.find(member=>member.nickname==='FromPhoto').accounts.length,0);
+assert.equal(potatoRoster.rows.some(row=>row[0]==='Partial'),false);

@@ -471,6 +471,32 @@ function clanOperation_(p){
    return adminReply_(qrFound,hash_(JSON.stringify(binding),'admin-qr-binding'));
   }
   var found=clanAdmin_(p);
+  if(op==='addPotatoRosterMembers'){
+   var rosterClan=clanFrom_(found.row);
+   if(rosterClan.id!=='ea36f0150d9e407d9f4329f2'||!Array.isArray(p.nicknames)||!p.nicknames.length||p.nicknames.length>50)
+    throw Error('감자 클랜 닉네임을 1~50개 입력해주세요.');
+   var book=SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));
+   var rosterSheet=book.getSheetByName('potato_member_roster');
+   if(!rosterSheet||rosterSheet.getLastRow()<2)throw Error('감자 클랜 기존 명단을 찾을 수 없습니다.');
+   var rosterRows=rosterSheet.getRange(2,1,rosterSheet.getLastRow()-1,2).getValues();
+   var keys=new Set(rosterRows.flat().filter(Boolean).map(function(name){return String(name).normalize('NFKC').toLowerCase();}));
+   var additions=[];
+   p.nicknames.forEach(function(value){
+    if(typeof value!=='string')throw Error('닉네임을 확인해주세요.');
+    var name=value.trim().normalize('NFKC');
+    if(!name||name.length>24||/^[=+\-@]|[\x00-\x1f\x7f]/.test(name))throw Error('닉네임은 24자 이하이며 줄바꿈이나 수식 기호로 시작할 수 없습니다.');
+    var key=name.toLowerCase();
+    if(!keys.has(key)){keys.add(key);additions.push([name,'']);}
+   });
+   if(additions.length){
+    var last=rosterSheet.getLastRow();
+    var extra=last+additions.length-rosterSheet.getMaxRows();
+    if(extra>0)rosterSheet.insertRowsAfter(rosterSheet.getMaxRows(),extra);
+    rosterSheet.getRange(last+1,1,additions.length,2).setValues(additions);
+    SpreadsheetApp.flush();
+   }
+   return {ok:true,addedNicknames:additions.map(function(row){return row[0];})};
+  }
   if(op==='adminPotatoMemberRoster')return {ok:true,potatoRoster:potatoRoster_(clanFrom_(found.row))};
   if(op==='issuePotatoMemberTicket')return issuePotatoTicket_(clanFrom_(found.row),p.nickname);
   if(op==='issueDirectInvite'){
