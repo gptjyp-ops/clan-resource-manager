@@ -156,6 +156,18 @@ function potatoRoster_(clan){
   return {nickname:nickname,accounts:accounts};
  });
 }
+// Both member and administrator issuance run under clanOperation_'s script lock.
+function issuePotatoTicket_(clan,nickname){
+ var roster=potatoRoster_(clan),member=roster&&roster.find(function(entry){return entry.nickname===nickname;});
+ if(!member)throw Error('감자 클랜 명단에서 닉네임을 선택해주세요.');
+ if(member.accounts.length)throw Error('이미 등록된 회원입니다. 기존 비밀번호나 개인 QR로 로그인해주세요.');
+ var token=Utilities.getUuid().replace(/-/g,'')+Utilities.getUuid().replace(/-/g,''),salt=Utilities.getUuid(),details={};
+ ['skill','egg','mount','potion'].forEach(function(group){details[group]={amount:'',level:'',progress:'',target:'',selected:'',extra:''};});
+ var row=[JSON.stringify(member.nickname),hash_(token,salt),salt,JSON.stringify(details),'{}','',0,0];
+ sheet_(clan).appendRow(row);
+ SpreadsheetApp.flush();
+ return {ok:true,token:token,record:publicRow_(row)};
+}
 function save_(p,clan){
  if(!p||typeof p.nickname!=='string'||typeof p.password!=='string')throw Error('닉네임과 비밀번호를 입력해주세요.');
  var nickname=p.nickname.trim().normalize('NFKC'),password=p.password;
@@ -170,7 +182,11 @@ function save_(p,clan){
  var fresh=[],committed=false;
  try{
   var s=sheet_(clan),rows=rows_(s),index=rows.findIndex(function(r){return JSON.parse(r[0])===nickname;}),old=index>=0?rows[index]:null;
-  if(!old&&potatoRoster_(clan))throw Error('감자 클랜의 첫 등록은 클랜장이 발급한 개인 QR로 로그인해주세요.');
+  if(!old){
+   var roster=potatoRoster_(clan);
+   if(roster&&!roster.some(function(member){return member.nickname===nickname&&!member.accounts.length;}))
+    throw Error('감자 클랜 명단에서 아직 등록되지 않은 닉네임을 선택해주세요.');
+  }
   if(old&&Number(old[7])>Date.now())throw Error('비밀번호 확인 시도가 많습니다. 10분 뒤 다시 시도해주세요.');
   var salt=old?old[2]:Utilities.getUuid(),hash=hash_(password,salt);
   if(old&&!memberCredential_(clan,nickname,old,password)){var fails=Number(old[6]||0)+1;s.getRange(index+2,7,1,2).setValues([[fails,fails>=5?Date.now()+600000:0]]);SpreadsheetApp.flush();throw Error('이 닉네임의 수정 비밀번호가 맞지 않습니다.');}
@@ -375,6 +391,7 @@ function clanOperation_(p){
  var op=p.operation;if(op==='registerRecoveryEmail'||op==='requestEmailReset')return emailRecoveryRequest_(p,authorizeClan_(p));if(op==='ticketClanEnter'){var ticketClan=resolveClan_(p),ticketReply=ticketEnter_(p,ticketClan);ticketReply.entryAccessKey=ticketClan.key;ticketReply.adminTicket=isAdminTicket_(ticketClan,p);return ticketReply;}if(op==='clanCodeResetMember')return clanCodeResetMember_(p);if(op==='ticketEnter')return ticketEnter_(p,authorizeClan_(p));if(op==='issueMemberTicket')return issueMemberTicket_(p,authorizeClan_(p));if(op==='issueMemberRecovery'||op==='recoverMemberPassword')return memberRecovery_(p,op);if(op==='memberLogin')return memberLogin_(p,authorizeClan_(p));if(op==='capabilities')return {ok:true,ticketClanEntry:true,multiClan:true,clanRecoveryCodes:true,ticketPasswordSave:true,photoRemoval:true,memberTickets:true,memberLogin:true,memberPasswordReset:true,memberRemoval:true,adminTicketLogin:true,memberSelfRecovery:true,emailRecovery:true,operatorRecovery:true,entryPassword:true,preserveExisting:true,diagnosticReports:true,diagnosticPhotos:true,serverSelection:true,servers:Array.from(new Set(clanRows_(registry_()).map(function(r){return String(r[10]||'');}).filter(function(s){return /^\d{1,6}$/.test(s);}))).sort(function(a,b){return Number(a)-Number(b);})};
  var lock=LockService.getScriptLock();if(!lock.tryLock(15000))throw Error('다른 요청을 처리 중입니다. 잠시 후 다시 시도해주세요.');
  try{
+  if(op==='enrollPotatoMemberTicket')return issuePotatoTicket_(authorizeClan_(p),p.nickname);
   if(op==='potatoMemberRoster')return {ok:true,potatoRoster:potatoRoster_(authorizeClan_(p))};
   if(op==='manualList'||op==='manualSubmit'){
    var manualClan=authorizeClan_(p);
@@ -455,17 +472,7 @@ function clanOperation_(p){
   }
   var found=clanAdmin_(p);
   if(op==='adminPotatoMemberRoster')return {ok:true,potatoRoster:potatoRoster_(clanFrom_(found.row))};
-  if(op==='issuePotatoMemberTicket'){
-   var clan=clanFrom_(found.row),roster=potatoRoster_(clan);
-   var member=roster&&roster.find(function(entry){return entry.nickname===p.nickname;});
-   if(!member)throw Error('감자 클랜 명단에서 닉네임을 선택해주세요.');
-   if(member.accounts.length)throw Error('이미 등록된 회원입니다. 기존 비밀번호나 개인 QR로 로그인해주세요.');
-   var token=Utilities.getUuid().replace(/-/g,'')+Utilities.getUuid().replace(/-/g,''),salt=Utilities.getUuid(),details={};
-   ['skill','egg','mount','potion'].forEach(function(group){details[group]={amount:'',level:'',progress:'',target:'',selected:'',extra:''};});
-   sheet_(clan).appendRow([JSON.stringify(member.nickname),hash_(token,salt),salt,JSON.stringify(details),'{}','',0,0]);
-   SpreadsheetApp.flush();
-   return {ok:true,token:token};
-  }
+  if(op==='issuePotatoMemberTicket')return issuePotatoTicket_(clanFrom_(found.row),p.nickname);
   if(op==='issueDirectInvite'){
    var code=(Utilities.getUuid()+(p.compactInvite===true?'':Utilities.getUuid())).replace(/-/g,'');
    PropertiesService.getScriptProperties().setProperty(directInviteProperty_(found.row[0]),hash_(code,String(found.row[2])));

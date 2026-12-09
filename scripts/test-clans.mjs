@@ -430,3 +430,18 @@ assert.equal(newLogin.record.updated_at,'');
 assert.equal(newLogin.record.details.skill.amount,'');
 assert.equal(call('save',{...potatoAccess,...oldPotato,nickname:'NewMember',password:newPotato.token}).ok,true);
 assert.equal(call('memberLogin',{...potatoAccess,nickname:'Old-name',password:oldPotato.password}).record.details.skill.amount,'10');
+
+// Self-service enrollment claims only a roster entry with no existing account.
+potatoRoster.appendRow(['SelfQr','']);
+potatoRoster.appendRow(['SelfPassword','']);
+assert.equal(action('enrollPotatoMemberTicket',{...potatoAccess,nickname:'GameName'}).ok,false);
+assert.equal(action('enrollPotatoMemberTicket',{...access(b),nickname:'SelfQr'}).ok,false);
+assert.equal(action('enrollPotatoMemberTicket',{...potatoAccess,nickname:'OutsideRoster'}).ok,false);
+const selfQr=action('enrollPotatoMemberTicket',{...potatoAccess,nickname:'SelfQr'});
+assert.match(selfQr.token,/^[a-f0-9]{64}$/);
+assert.equal(selfQr.record.nickname,'SelfQr');
+assert.equal(action('enrollPotatoMemberTicket',{...potatoAccess,nickname:'SelfQr'}).ok,false);
+assert.equal(action('ticketEnter',{...potatoAccess,nickname:'SelfQr',token:selfQr.token}).ok,true);
+assert.equal(call('save',{...potatoAccess,...oldPotato,nickname:'OutsideRoster'}).ok,false);
+assert.equal(call('save',{...potatoAccess,...oldPotato,nickname:'SelfPassword'}).ok,true);
+assert.equal(action('enrollPotatoMemberTicket',{...potatoAccess,nickname:'SelfPassword'}).ok,false);
