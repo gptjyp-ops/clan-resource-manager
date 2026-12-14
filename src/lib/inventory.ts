@@ -33,6 +33,10 @@ export function validateInventory(value:unknown):Inventory{
  if(!hasData)throw Error('재화를 하나 이상 입력해주세요.');return result;
 }
 
+export function firstMissingField(g:Group,item:Item){
+ const required=g==='potion'?['amount'] as const:item.level==='100'?['amount','level'] as const:['amount','level','progress'] as const;
+ return required.find(key=>!item[key].trim());
+}
 export function incompleteGroups(value:Inventory):Group[]{
- return groups.filter(g=>{const item=value[g],required:(keyof Item)[]=g==='potion'?['amount']:item.level==='100'?['amount','level']:['amount','level','progress'];return required.some(key=>item[key].trim()==='');});
+ return groups.filter(g=>firstMissingField(g,value[g]));
 }
