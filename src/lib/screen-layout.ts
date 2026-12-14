@@ -175,6 +175,16 @@ export function isSummonPhotoInMergeSlot(p:Pixels,kind:PhotoKind):boolean{
 export function isForeignPhotoInSkillSlot(p:Pixels,kind:PhotoKind):boolean{
  if(kind!=='skill')return false;
  const normal=findLandmarks(p,'skill');
+ // Pet summon shares the left balance with skills. Require its second
+ // currency, pink token and the short header-to-info distance together.
+ const {amount,info}=normal,w=p.width;
+ if(amount&&info&&info.y-amount.y>.85*w&&info.y-amount.y<1.22*w){
+  const right={x:.72*w,y:amount.y-.015*w,width:.26*w,height:amount.height+.03*w};
+  const bar=components(p,right,(r,g,b)=>Math.min(r,g,b)>40&&Math.max(r,g,b)<185&&Math.max(r,g,b)-Math.min(r,g,b)<40)
+   .find(b=>b.x>.78*w&&b.width>.09*w&&Math.abs(b.y-amount.y)<.012*w&&Math.abs(b.height-amount.height)<.012*w);
+  if(bar&&components(p,{...right,width:bar.x-right.x},(r,g,b)=>r>195&&r-g>85&&b-g>22&&r-b>40,.1)
+   .some(b=>b.width>.035*w&&b.height>.035*w&&b.width<.075*w&&b.height<.075*w&&bar.x-b.x-b.width<.035*w))return true;
+ }
  if(!normal.info&&findLandmarks(p,'eggMerge').selected)return true;
  const mount=findLandmarks(p,'mount');
  return !normal.amount&&!!mount.amount&&!!mount.info;

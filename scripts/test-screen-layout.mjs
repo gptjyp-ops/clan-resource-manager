@@ -314,3 +314,23 @@ const completeCandidates=ratioCandidates(completeBar);
 assert.deepEqual(completeCandidates[1].rect,completeBar.alternativeRect);
 assert.equal(completeCandidates[1].mode,'white');
 assert.equal(completeCandidates[2].mode,'raw');
+
+// Pet summon has a pink secondary currency at the right and a higher info icon.
+// Neither the icon position nor the second bar alone identifies a pet photo.
+const petHeader=image(52,498);
+assert.equal(isForeignPhotoInSkillSlot(petHeader,'skill'),false);
+function rightCurrency(p,pink){
+ for(let y=52;y<69;y++)for(let x=320;x<381;x++)p.data.set([104,104,104,255],(y*400+x)*4);
+ if(pink)for(let y=49;y<=71;y++)for(let x=296;x<=318;x++){
+  const d=Math.abs(x-307)+Math.abs(y-60);
+  if(d>=7&&d<=11)p.data.set([255,105,156,255],(y*400+x)*4);
+ }
+}
+rightCurrency(petHeader,false);
+assert.equal(isForeignPhotoInSkillSlot(petHeader,'skill'),false);
+rightCurrency(petHeader,true);
+assert.equal(isForeignPhotoInSkillSlot(petHeader,'skill'),true);
+assert.equal(isForeignPhotoInSkillSlot(petHeader,'egg'),false);
+const skillHeader=image(52,658);
+rightCurrency(skillHeader,true);
+assert.equal(isForeignPhotoInSkillSlot(skillHeader,'skill'),false);
