@@ -2,7 +2,7 @@ import {createOcrWorker} from './ocr-worker';
 import {newScanReport,missingIssues,ScanFailure} from './scan-diagnostics';
 import {parseNumber} from './ocr';
 import type {PhotoKind,Group,Item} from './inventory';
-import {mergeDialog,locateRegions,ratioCandidates,digitBands,amountDecimal,cleanAmountPixels,isSummonPhotoInMergeSlot,isForeignPhotoInSkillSlot,isForeignPhotoInMountSlot,isMountPhotoInEggSlot} from './screen-layout';
+import {confirmedMergeDigit,mergeDialog,locateRegions,ratioCandidates,digitBands,amountDecimal,cleanAmountPixels,isSummonPhotoInMergeSlot,isForeignPhotoInSkillSlot,isForeignPhotoInMountSlot,isMountPhotoInEggSlot} from './screen-layout';
 import {maximumStatus} from './summon-status';
 export type Region={field:'amount'|'level'|'ratio'|'selected';rect:[number,number,number,number];mode:'white'|'black'|'yellow'|'mixed'|'raw'};
 export const regions:Record<PhotoKind,Region[]>={
@@ -125,6 +125,17 @@ export async function scanScreen(file:File,kind:PhotoKind,onProgress:(n:number)=
    let digits='';await worker.setParameters({tessedit_pageseg_mode:PSM.SINGLE_CHAR});
    for(const band of parsed.selected?.length===bands.length?[]:bands){const single=document.createElement('canvas');single.width=band.width+80;single.height=canvas.height;const singleContext=single.getContext('2d')!;singleContext.fillStyle='white';singleContext.fillRect(0,0,single.width,single.height);singleContext.drawImage(canvas,band.x,0,band.width,canvas.height,40,0,band.width,canvas.height);const read=await worker.recognize(single);const text=read.data.text.trim();original.push(text);diagnostics.attempts.push({field:r.field,source:'adaptive',text});if(!/^\d$/.test(text)){digits='';break;}digits+=text;}
    if(parsed.selected?.length!==bands.length)parsed=digits.length===bands.length?{selected:digits}:{};
+   if(!parsed.selected&&bands.length===1&&mergeTextCount?.length===1){
+    // Retain antialiasing in small digits whose holes close during thresholding.
+    const raw=document.createElement('canvas');
+    raw.width=Math.round(64*cw/ch)+40;raw.height=104;
+    const c=raw.getContext('2d')!;c.fillStyle='white';c.fillRect(0,0,raw.width,raw.height);
+    c.drawImage(bitmap,bitmap.width*x,bitmap.height*y,bitmap.width*w,bitmap.height*h,20,20,raw.width-40,64);
+    const retry=(await worker.recognize(raw)).data.text.trim();
+    original.push(retry);diagnostics.attempts.push({field:'selected',source:'adaptive',text:retry});
+    const confirmed=confirmedMergeDigit(mergeTextCount,retry,bands.length);
+    if(confirmed)parsed={selected:confirmed};
+   }
    if(!parsed.selected)diagnostics.issues.push({code:'OCR-04',field:'selected',message:'합성 수량의 숫자 자리수와 인식 결과가 일치하지 않습니다. 사진을 확대해 확인하고 다시 인식해 주세요.'});
   }
  }

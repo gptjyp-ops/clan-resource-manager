@@ -1,4 +1,6 @@
 {
+  "합성 수량이 비어 있어요. 여기를 눌러 사진의 ‘선택됨’ 숫자를 입력해주세요.": "Merge count is blank. Tap here to enter the Selected number from the photo.",
+  "합성 수량을 읽지 못했어요. 사진의 ‘선택됨’ 숫자를 ‘사진 선택 수량’ 칸에 입력해주세요.": "Could not read the merge count. Enter the Selected number from your photo in the photo count field.",
   "다시 시도": "Try again",
   "기본 테마 색상": "Default theme colors",
   "라벤더": "Lavender",

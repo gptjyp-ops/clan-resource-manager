@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import ts from 'typescript';
 const source=ts.transpileModule(fs.readFileSync('src/lib/screen-layout.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
-const {mergeDialog,findLandmarks,locateRegions,ratioCandidates,digitBands,amountDecimal,cleanAmountPixels,isSummonPhotoInMergeSlot,isForeignPhotoInSkillSlot,isForeignPhotoInMountSlot}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const {confirmedMergeDigit,mergeDialog,findLandmarks,locateRegions,ratioCandidates,digitBands,amountDecimal,cleanAmountPixels,isSummonPhotoInMergeSlot,isForeignPhotoInSkillSlot,isForeignPhotoInMountSlot}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 // Three narrow neighbouring 1s must remain three glyphs even when the OCR
 // engine returns a syntactically valid single 1. Ignore isolated speckles.
 const numeric={width:90,height:50,data:new Uint8ClampedArray(90*50*4).fill(255)};
@@ -334,3 +334,6 @@ assert.equal(isForeignPhotoInSkillSlot(petHeader,'egg'),false);
 const skillHeader=image(52,658);
 rightCurrency(skillHeader,true);
 assert.equal(isForeignPhotoInSkillSlot(skillHeader,'skill'),false);
+
+assert.equal(confirmedMergeDigit('8','8',1),'8');
+for(const args of [['8','3',1],['8','8',2],['18','8',1],[undefined,'8',1],['8','',1],['8','8',0]])assert.equal(confirmedMergeDigit(...args),undefined);

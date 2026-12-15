@@ -257,3 +257,8 @@ export function amountDecimal(p:Pixels,text:string):string|null{
  if(match[2]&&position!==match[1].length)return null;
  return digits.slice(0,position)+'.'+digits.slice(position)+match[3];
 }
+
+// Only recover a blank single glyph when the independent Korean label agrees.
+export function confirmedMergeDigit(label:string|undefined,read:string,bandCount:number){
+ return bandCount===1&&/^[0-9]$/.test(read)&&label===read?read:undefined;
+}
