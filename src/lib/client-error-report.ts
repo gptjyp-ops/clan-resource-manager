@@ -47,9 +47,11 @@ export function flushClientErrorReports():Promise<void>{
  if(running)return running;
  running=(async()=>{
   const url=reportEndpoint();if(!url||!navigator.onLine)return;
-  const queue=read();
-  for(const item of queue){
-   if(item.attempts>=5||Date.now()<item.nextAttempt)continue;
+  const attempted=new Set<string>();
+  while(attempted.size<maximum){
+   const item=read().find(x=>!attempted.has(x.report.id)&&x.attempts<5&&Date.now()>=x.nextAttempt);
+   if(!item)break;
+   attempted.add(item.report.id);
    try{
     // Uses a public, narrow report-only doPost route, not the iframe login bridge.
     // An opaque no-cors response proves only that the browser completed its request,
@@ -60,10 +62,11 @@ export function flushClientErrorReports():Promise<void>{
    }catch{
     item.nextAttempt=Date.now()+60*1000;
    }
-   save(queue);
+   // New reports may arrive during fetch. Only update the attempted entry.
+   save(read().map(x=>x.report.id===item.report.id?item:x));
   }
   // Clear old or exhausted attempts, never keep sensitive content.
-  save(queue.filter(x=>Date.now()-Date.parse(x.report.occurredAt)<48*60*60*1000&&x.attempts<5));
+  save(read().filter(x=>Date.now()-Date.parse(x.report.occurredAt)<48*60*60*1000&&x.attempts<5));
  })().finally(()=>{running=undefined});
  return running;
 }
