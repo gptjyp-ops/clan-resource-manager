@@ -77,7 +77,12 @@ function bridge(){
   bridgeCleanup=()=>{clearTimeout(timer);window.removeEventListener('message',listen);frame.remove();};
  });return bridgePromise;
 }
-async function rpc(method:string,payload:Record<string,unknown>={}):Promise<Reply>{const b=await bridge();return new Promise((resolve,reject)=>{const id=crypto.randomUUID();const timer=setTimeout(()=>{pending.delete(id);reject(Error('응답이 늦어지고 있습니다. 현황을 새로고침하여 저장 여부를 확인해주세요.'));},120000);pending.set(id,{resolve,reject,timer});b.source.postMessage({type:'clan-request',channel:b.channel,id,method,payload:{accessKey,clanId:activeClanId,...payload}},b.origin);});}
+async function rpc(method:string,payload:Record<string,unknown>={}):Promise<Reply>{
+ // Reconnection can replace a ready frame during the await. Only post once,
+ // and only to a frame whose response listener is still installed.
+ let current=bridge(),b=await current;
+ while(current!==bridgePromise){current=bridge();b=await current;}
+ return new Promise((resolve,reject)=>{const id=crypto.randomUUID();const timer=setTimeout(()=>{pending.delete(id);reject(Error('응답이 늦어지고 있습니다. 현황을 새로고침하여 저장 여부를 확인해주세요.'));},120000);pending.set(id,{resolve,reject,timer});b.source.postMessage({type:'clan-request',channel:b.channel,id,method,payload:{accessKey,clanId:activeClanId,...payload}},b.origin);});}
 export async function checkSaveConnection(){
  if(!googleEnabled){const response=await fetch(apiUrl('/api/records'),{cache:'no-store'});if(!response.ok)throw Error('저장 연결을 확인하지 못했습니다. 잠시 후 다시 시도해주세요.');return;}
  if(pending.size)throw Error('다른 연결 요청이 진행 중입니다. 잠시 후 다시 확인해주세요.');

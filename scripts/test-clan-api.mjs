@@ -74,3 +74,12 @@ for(const clan of ['a'.repeat(24),'legacy']){
 }
 
 assert.throws(()=>legacy.api.directInviteLink('a'.repeat(24),'b'.repeat(64)),/90자/);
+
+// A ready bridge may be replaced before an awaiting RPC posts its message.
+const reconnecting=setup('',{});
+await reconnecting.api.getRecords();
+await Promise.race([
+ Promise.all([reconnecting.api.getRecords(),reconnecting.api.checkSaveConnection()]),
+ new Promise((_,reject)=>setTimeout(()=>reject(Error('Ready bridge replaced during record lookup')),250))
+]);
+console.log('Concurrent record lookup survives reconnection of a ready bridge.');
