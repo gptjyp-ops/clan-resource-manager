@@ -314,7 +314,7 @@ function manualRegistration_(op,p,clanId,memberSheet) {
    names.add(key);
    records.push({nickname:name,amounts:{},submittedAt:''});
   });
-  return {ok:true,manualMergeCounts:true,manualAscension:true,manualRecords:records};
+  return {ok:true,manualMergeCounts:true,manualAscension:true,manualExtendedSummon:true,manualRecords:records};
  }
  if(typeof p.nickname!=='string')throw Error('게임 닉네임을 입력해주세요.');
  var nickname=p.nickname.trim().normalize('NFKC');
@@ -367,15 +367,19 @@ function manualRegistration_(op,p,clanId,memberSheet) {
   });
  }
  ['skill','egg','mount'].forEach(function(kind){
-  var level=p.amounts[kind+'Level'],waiting=p.amounts[kind+'Waiting'];
+  var level=p.amounts[kind+'Level'],waiting=p.amounts[kind+'Waiting'],heroic=p.amounts[kind+'Heroic'];
+  if(heroic!==undefined&&heroic!=='yes'&&heroic!=='no')throw Error('영웅 이상 여부를 확인해주세요.');
+  var max=heroic==='yes'?150:100;
   if(level!==undefined){
-   if(typeof level!=='string'||(level!==''&&(!/^\d{1,3}$/.test(level)||Number(level)<1||Number(level)>100)))throw Error('소환 레벨은 1~100 사이로 입력해주세요.');
+   if(typeof level!=='string'||(level!==''&&(!/^\d{1,3}$/.test(level)||Number(level)<1||Number(level)>max)))throw Error('소환 레벨은 1~'+max+' 사이로 입력해주세요.');
    if(level)amounts[kind+'Level']=String(Number(level));
   }
-  if(waiting!==undefined){
-   if(waiting!=='yes'&&waiting!=='no')throw Error('승천대기 여부를 확인해주세요.');
-   amounts[kind+'Waiting']=waiting;
-  }
+  if(waiting!==undefined&&waiting!=='yes'&&waiting!=='no')throw Error('승천대기 여부를 확인해주세요.');
+  if(heroic!==undefined)amounts[kind+'Heroic']=heroic;
+  // New clients can use the waiting checkbox as a shortcut to the selected cap.
+  if(heroic!==undefined&&!level&&waiting==='yes')amounts[kind+'Level']=String(max);
+  if(amounts[kind+'Level'])amounts[kind+'Waiting']=Number(amounts[kind+'Level'])===max?'yes':'no';
+  else if(waiting!==undefined)amounts[kind+'Waiting']=waiting;
  });
  if(!sheet){
   sheet=book.insertSheet(name);

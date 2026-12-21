@@ -30,6 +30,7 @@ jobs:
         run: |
           node scripts/test-google.mjs
           node scripts/test-clans.mjs
+          node scripts/test-elite-summon.mjs
           node scripts/test-email-recovery.mjs
           node scripts/test-email-recovery.mjs
           node scripts/test-google-deploy.mjs

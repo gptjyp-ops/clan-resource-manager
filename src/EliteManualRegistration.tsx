@@ -2,6 +2,7 @@ import {EliteTechGuide} from './TechTreeGuide';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {clanAction} from './lib/api';
 import {quantity} from './lib/inventory';
+import {eliteSummonMax,eliteSummonWaiting} from './lib/elite-summon';
 
 export const eliteManualClanId='f768d7c5332948cbb1f7ec5f';
 const fields=[['skill','스킬'],['egg','알 개수'],['eggMerge','알 합성'],['mount','탈것 개수'],['mountMerge','탈것 합성수'],['potion','녹색 물약']] as const;
@@ -14,7 +15,9 @@ const resourcePages=[
 const resourceDays=new Map(resourcePages.flatMap(({days,fields})=>fields.map(([key])=>[key,days] as const)));
 const summonGroups=['skill','egg','mount'] as const;
 type SummonGroup=typeof summonGroups[number];
-type AscensionField=`${SummonGroup}${'Level'|'Waiting'}`;
+type AscensionField=`${SummonGroup}${'Level'|'Waiting'|'Heroic'}`;
+const initialLevels=()=>({skill:'',egg:'',mount:''});
+const initialHeroic=()=>({skill:false,egg:false,mount:false});
 const summonNames={skill:'스킬',egg:'알',mount:'탈것'};
 const usesK=(key:string)=>key==='skill'||key==='egg'||key==='mount';
 function displayAmount(key:string,value:string|undefined){
@@ -24,7 +27,11 @@ function displayAmount(key:string,value:string|undefined){
  if(count===null)return value;
  return usesK(key)?`${count/1000}K`:count.toLocaleString('ko-KR');
 }
-const isWaiting=(row:Registration)=>summonGroups.some(group=>row.amounts[`${group}Waiting`]==='yes');
+const rowWaiting=(row:Registration,group:SummonGroup)=>{
+ const level=row.amounts[`${group}Level`];
+ return level?eliteSummonWaiting(level,row.amounts[`${group}Heroic`]==='yes'):row.amounts[`${group}Waiting`]==='yes';
+};
+const isWaiting=(row:Registration)=>summonGroups.some(group=>rowWaiting(row,group));
 type Registration={nickname:string;amounts:Partial<Record<typeof fields[number][0]|AscensionField,string>>;submittedAt:string;rosterVersion?:string};
 
 function RegistrationGem({amounts}:{amounts:Registration['amounts']}){
@@ -38,6 +45,9 @@ function RegistrationGem({amounts}:{amounts:Registration['amounts']}){
 export default function EliteManualRegistration(){
  const resourceList=useRef<HTMLDivElement>(null);
  const [resourcePage,setResourcePage]=useState(0);
+ const [levels,setLevels]=useState(initialLevels);
+ const [heroic,setHeroic]=useState(initialHeroic);
+ const [extendedAvailable,setExtendedAvailable]=useState(false);
  const activeResourcePage=useRef(0);
  const [search,setSearch]=useState('');
  const [sortBy,setSortBy]=useState('waiting');
@@ -83,6 +93,7 @@ export default function EliteManualRegistration(){
   const result=await clanAction('manualList');
   if(!result.manualAscension||!result.manualMergeCounts||!result.manualRecords)throw Error('수기 등록을 업데이트 중입니다. 잠시 후 새로고침해주세요.');
   setRows(result.manualRecords);
+  setExtendedAvailable(result.manualExtendedSummon===true);
   setAvailable(true);
  }
  async function run(action:()=>Promise<void>){
@@ -95,14 +106,16 @@ export default function EliteManualRegistration(){
   event.preventDefault();
   const form=event.currentTarget,data=new FormData(form);
   await run(async()=>{
+   if(!extendedAvailable&&summonGroups.some(group=>heroic[group]))throw Error('150레벨 등록 기능은 서버 업데이트 후 이용해주세요.');
    await clanAction('manualSubmit',{nickname,amounts:{
     ...Object.fromEntries(fields.map(([key])=>[key,usesK(key)?String(data.get(key)).trim().replace(/k$/i,'')+'k':data.get(key)])),
     ...Object.fromEntries(summonGroups.flatMap(key=>[
-     [key+'Level',data.get(key+'Level')],
-     [key+'Waiting',data.has(key+'Waiting')?'yes':'no']
+     [key+'Level',levels[key]],
+     [key+'Waiting',eliteSummonWaiting(levels[key],heroic[key])?'yes':'no'],
+     ...(extendedAvailable?[[key+'Heroic',heroic[key]?'yes':'no']]:[])
     ]))
    }});
-   form.reset();setNickname('');setNotice('이번 주 재화를 등록했습니다.');
+   form.reset();setLevels(initialLevels());setHeroic(initialHeroic());setNickname('');setNotice('이번 주 재화를 등록했습니다.');
    await refresh();
   });
  }
@@ -151,6 +164,7 @@ export default function EliteManualRegistration(){
    <h1>ELITE KOR 재화 등록</h1>
    <p>닉네임당 주 1회 등록 · 매주 월요일 오전 9시 초기화</p>
    <form onSubmit={submit}>
+    {available&&!extendedAvailable&&<p role="status">150레벨 등록 기능은 서버 업데이트 후 활성화됩니다.</p>}
     <label>게임 닉네임 <input required maxLength={24} value={nickname} onChange={e=>setNickname(e.target.value)}/></label>
     {[[fields[0]],fields.slice(1,3),fields.slice(3,5),[fields[5]]].map(row=>
      <div key={row[0][0]}>
@@ -161,11 +175,16 @@ export default function EliteManualRegistration(){
       </label>)}
      </div>
      {summonGroups.map(group=>group===row[0][0]&&<div key={group} style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:12,alignItems:'end'}}>
+      <label style={{gridColumn:'1 / -1'}}><input type="checkbox" name={group+'Heroic'} checked={heroic[group]} disabled={!extendedAvailable} style={{width:'auto'}} aria-label={summonNames[group]+' 영웅 이상'} onChange={e=>{
+       const checked=e.target.checked;
+       setHeroic(previous=>({...previous,[group]:checked}));
+       if(!checked)setLevels(previous=>Number(previous[group])>100?{...previous,[group]:''}:previous);
+      }}/> 영웅 이상 (최대 150레벨)</label>
       <label className="number-field" style={{minWidth:0}}>
-       <span>{summonNames[group]} 소환 레벨</span>
-       <input name={group+'Level'} type="number" min={1} max={100} step={1} inputMode="numeric" placeholder="선택 입력" style={{width:'100%',minWidth:0}}/>
+       <span>{summonNames[group]} 소환 레벨 (1~{eliteSummonMax(heroic[group])})</span>
+       <input name={group+'Level'} type="number" min={1} max={eliteSummonMax(heroic[group])} step={1} inputMode="numeric" placeholder="선택 입력" value={levels[group]} onChange={e=>{const value=e.target.value;setLevels(previous=>({...previous,[group]:value}));}} style={{width:'100%',minWidth:0}}/>
       </label>
-      <label><input type="checkbox" name={group+'Waiting'} style={{width:'auto'}} aria-label={summonNames[group]+' 승천대기'}/> 승천대기</label>
+      <label><input type="checkbox" name={group+'Waiting'} checked={eliteSummonWaiting(levels[group],heroic[group])} onChange={e=>{const checked=e.target.checked;setLevels(previous=>({...previous,[group]:checked?String(eliteSummonMax(heroic[group])):''}));}} style={{width:'auto'}} aria-label={summonNames[group]+' 승천대기'}/> 승천대기 ({eliteSummonMax(heroic[group])})</label>
      </div>)}
      </div>
     )}
@@ -258,7 +277,7 @@ export default function EliteManualRegistration(){
     if(index!==activeResourcePage.current)selectResourcePage(index);
    }}>
     {[...resourcePages,{label:"전체 재화",fields}].map(({label,fields:line})=>{
-     const pageSortBy=sortBy==='unregistered'||line===fields||line.some(([key])=>key===sortBy)?sortBy:line[0][0];
+     const pageSortBy=sortBy==='unregistered'||sortBy==='waiting'||line===fields||line.some(([key])=>key===sortBy)?sortBy:line[0][0];
      const pageDirection=pageSortBy===sortBy?sortDirection:'descending';
      const rankedRows=rankRows(pageSortBy,pageDirection);
      return <section className={line===fields?"elite-resource-page elite-resource-overview":"elite-resource-page"} key={label} aria-label={label}>
@@ -278,8 +297,9 @@ export default function EliteManualRegistration(){
         {line.map(([key])=><td key={key} data-sorted={pageSortBy===key}>
          <strong>{displayAmount(key,row.amounts[key])}</strong>
          {summonGroups.map(group=>group===key&&<div key={group}>
-          {row.amounts[`${group}Level`]&&<small>Lv. {row.amounts[`${group}Level`]}</small>}
-          {row.amounts[`${group}Waiting`]==='yes'&&<small className="elite-waiting">승천대기</small>}
+          {row.amounts[`${group}Heroic`]==='yes'&&<small>영웅 이상</small>}
+          {row.amounts[`${group}Level`]&&<small>Lv. {row.amounts[`${group}Level`]} / {eliteSummonMax(row.amounts[`${group}Heroic`]==='yes')}</small>}
+          {rowWaiting(row,group)&&<small className="elite-waiting">승천대기</small>}
          </div>)}
         </td>)}
        </tr>)}</tbody>
