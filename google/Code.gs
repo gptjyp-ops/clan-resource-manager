@@ -129,6 +129,7 @@ function validate_(v){
 function clanRpc(method,payload){
  try{
   payload=payload||{};
+  if(method==='avatarVote')return avatarVoteRpc_(payload);
   if(method==='list'&&payload.operation)return clanOperation_(payload);
   var clan=authorizeClan_(payload);var key=clan.key;
   if(method==='list')return {ok:true,clan:{id:clan.id,name:clan.name,server:clan.server||''},records:rows_(sheet_(clan)).map(publicRow_).sort(function(a,b){return b.updated_at.localeCompare(a.updated_at);})};
@@ -872,3 +873,73 @@ function emailRecoveryPage_(params){
 // Run once in the owner editor if Google asks for the new send-mail permission.
 // This only checks authorization/quota: it does not send mail or alter members.
 function enableRecoveryEmail(){console.log('메일 권한 확인 완료. 남은 발송 수: '+MailApp.getRemainingDailyQuota());}
+
+
+// ── 감자 클랜 아바타 투표: 독립 데이터 저장소 ──
+// 재화 시트/클랜 계정/비밀번호는 읽거나 수정하지 않는다.
+function avatarVoteWindow_(now){
+ var kst=new Date(now+9*3600000);
+ var sunday=Date.UTC(kst.getUTCFullYear(),kst.getUTCMonth(),kst.getUTCDate()-kst.getUTCDay());
+ if(now<sunday) sunday-=7*86400000; // Sunday 09:00 KST opens the next round.
+ var close=sunday+39*3600000;
+ return {week:new Date(sunday).toISOString().slice(0,10),startsAt:new Date(sunday).toISOString(),closesAt:new Date(close).toISOString(),isOpen:now<close};
+}
+function avatarVoteTally_(options,votes){
+ var counts=options.map(function(id){return {id:id,votes:0};});
+ Object.keys(votes).forEach(function(v){var c=counts.find(function(item){return item.id===votes[v];});if(c)c.votes++;});
+ var total=counts.reduce(function(sum,c){return sum+c.votes;},0),max=Math.max.apply(null,counts.map(function(c){return c.votes;}));
+ return {counts:counts,total:total,winners:max?counts.filter(function(c){return c.votes===max;}).map(function(c){return c.id;}):[]};
+}
+function avatarVoteCandidates_(past,week){
+ var excluded={},previous=past.length?past[past.length-1].options:[];
+ past.forEach(function(p){avatarVoteTally_(p.options,p.votes).winners.forEach(function(id){excluded[id]=true;});});
+ function pool(skipPrevious){return Array.from({length:127},function(_,i){return i+1;}).filter(function(id){return !excluded[id]&&(!skipPrevious||previous.indexOf(id)<0);});}
+ var candidates=pool(true);
+ if(candidates.length<6)candidates=pool(false);
+ if(candidates.length<6)candidates=Array.from({length:127},function(_,i){return i+1;}).filter(function(id){return previous.indexOf(id)<0;});
+ // Keep the first-round selection reproducible even during concurrent retries.
+ var seed=Number(week.replace(/-/g,''))>>>0;
+ for(var i=candidates.length-1;i>0;i--){seed=(Math.imul(seed,1664525)+1013904223)>>>0;var j=seed%(i+1),t=candidates[i];candidates[i]=candidates[j];candidates[j]=t;}
+ return candidates.slice(0,6);
+}
+function avatarVoteSheet_(){
+ var props=PropertiesService.getScriptProperties(),id=props.getProperty('AVATAR_VOTE_SHEET_ID'),book;
+ if(id){book=SpreadsheetApp.openById(id);}else{
+  book=SpreadsheetApp.create('27서버 감자 클랜 · 아바타 투표');
+  var sheet=book.getSheets()[0];sheet.setName('avatar_rounds');
+  sheet.appendRow(['week','candidates_json','votes_json']);sheet.setFrozenRows(1);
+  props.setProperty('AVATAR_VOTE_SHEET_ID',book.getId());
+ }
+ return book.getSheetByName('avatar_rounds');
+}
+function avatarVoteRpc_(p){
+ p=p||{};
+ if(p.action!=='status'&&p.action!=='vote')throw Error('지원하지 않는 투표 요청입니다.');
+ var voter=String(p.voter||'');
+ if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(voter))throw Error('투표 브라우저를 확인할 수 없습니다.');
+ var key=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,voter).map(function(b){return ('0'+((b+256)%256).toString(16)).slice(-2);}).join('');
+ var lock=LockService.getScriptLock();if(!lock.tryLock(2000))throw Error('투표 요청이 많습니다. 잠시 후 다시 시도해주세요.');
+ try{
+  var window=avatarVoteWindow_(Date.now()),sheet=avatarVoteSheet_(),last=sheet.getLastRow();
+  var past=(last>1?sheet.getRange(2,1,last-1,3).getDisplayValues():[]).map(function(r,i){return {row:i+2,week:String(r[0]).replace(/^W:/,''),options:JSON.parse(r[1]),votes:JSON.parse(r[2])};}).sort(function(a,b){return a.week.localeCompare(b.week);});
+  var current=past.find(function(r){return r.week===window.week;});
+  if(!current){
+   current={row:last+1,week:window.week,options:avatarVoteCandidates_(past,window.week),votes:{}};
+   sheet.appendRow(['W:'+current.week,JSON.stringify(current.options),'{}']);
+   past.push(current);
+  }
+  if(p.action==='vote'){
+   if(!window.isOpen||p.week!==current.week)throw Error('투표가 마감되었습니다. 새로고침해주세요.');
+   var chosen=Number(p.id);if(current.options.indexOf(chosen)<0)throw Error('이번 주 아바타 후보를 선택해주세요.');
+   if(Object.prototype.hasOwnProperty.call(current.votes,key)){
+    if(current.votes[key]!==chosen)throw Error('이미 이번 주 투표에 참여했습니다.');
+   }else{
+    if(Object.keys(current.votes).length>=150)throw Error('이번 주 투표 정원에 도달했습니다.');
+    current.votes[key]=chosen;sheet.getRange(current.row,3).setValue(JSON.stringify(current.votes));
+   }
+  }
+  var tally=avatarVoteTally_(current.options,current.votes);
+  var history=past.filter(function(r){return r.week<window.week;}).slice(-12).reverse().map(function(r){var t=avatarVoteTally_(r.options,r.votes);return {week:r.week,winners:t.winners,total:t.total};});
+  return {ok:true,week:window.week,startsAt:window.startsAt,closesAt:window.closesAt,isOpen:window.isOpen,options:tally.counts,total:tally.total,winners:window.isOpen?[]:tally.winners,myVote:current.votes[key]||null,history:history};
+ }finally{SpreadsheetApp.flush();lock.releaseLock();}
+}
