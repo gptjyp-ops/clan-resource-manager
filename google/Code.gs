@@ -914,12 +914,16 @@ function avatarVoteSheet_(){
 }
 function avatarVoteRpc_(p){
  p=p||{};
- if(p.action!=='status'&&p.action!=='vote')throw Error('지원하지 않는 투표 요청입니다.');
+ if(['status','vote','adminLogin','adminStatus','adminLogout','reroll'].indexOf(p.action)<0)throw Error('지원하지 않는 투표 요청입니다.');
  var voter=String(p.voter||'');
  if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(voter))throw Error('투표 브라우저를 확인할 수 없습니다.');
  var key=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,voter).map(function(b){return ('0'+((b+256)%256).toString(16)).slice(-2);}).join('');
  var lock=LockService.getScriptLock();if(!lock.tryLock(2000))throw Error('투표 요청이 많습니다. 잠시 후 다시 시도해주세요.');
  try{
+  if(p.action==='adminLogin')return avatarVoteAdminLogin_(p,key);
+  if(p.action==='adminStatus'||p.action==='adminLogout'||p.action==='reroll')avatarVoteRequireAdmin_(p,key);
+  if(p.action==='adminStatus')return {ok:true};
+  if(p.action==='adminLogout'){PropertiesService.getScriptProperties().deleteProperty('AVATAR_VOTE_ADMIN_SESSION');return {ok:true};}
   var window=avatarVoteWindow_(Date.now()),sheet=avatarVoteSheet_(),last=sheet.getLastRow();
   var past=(last>1?sheet.getRange(2,1,last-1,3).getDisplayValues():[]).map(function(r,i){return {row:i+2,week:String(r[0]).replace(/^W:/,''),options:JSON.parse(r[1]),votes:JSON.parse(r[2])};}).sort(function(a,b){return a.week.localeCompare(b.week);});
   var current=past.find(function(r){return r.week===window.week;});
@@ -927,6 +931,12 @@ function avatarVoteRpc_(p){
    current={row:last+1,week:window.week,options:avatarVoteCandidates_(past,window.week),votes:{}};
    sheet.appendRow(['W:'+current.week,JSON.stringify(current.options),'{}']);
    past.push(current);
+  }
+  if(p.action==='reroll'){
+   if(!window.isOpen||p.week!==current.week)throw Error('이 회차는 이미 마감되었습니다.');
+   if(Object.keys(current.votes).length)throw Error('이미 참여한 투표가 있어 후보를 바꿀 수 없습니다.');
+   if(!Array.isArray(p.expectedOptions)||JSON.stringify(p.expectedOptions)!==JSON.stringify(current.options))throw Error('후보가 이미 변경되었습니다. 새로고침해주세요.');
+   current.options=avatarVoteReroll_(past,current);sheet.getRange(current.row,2).setValue(JSON.stringify(current.options));
   }
   if(p.action==='vote'){
    if(!window.isOpen||p.week!==current.week)throw Error('투표가 마감되었습니다. 새로고침해주세요.');
@@ -942,4 +952,35 @@ function avatarVoteRpc_(p){
   var history=past.filter(function(r){return r.week<window.week;}).slice(-12).reverse().map(function(r){var t=avatarVoteTally_(r.options,r.votes);return {week:r.week,winners:t.winners,total:t.total};});
   return {ok:true,week:window.week,startsAt:window.startsAt,closesAt:window.closesAt,isOpen:window.isOpen,options:tally.counts,total:tally.total,winners:window.isOpen?[]:tally.winners,myVote:current.votes[key]||null,history:history};
  }finally{SpreadsheetApp.flush();lock.releaseLock();}
+}
+
+
+// Avatar manager authentication: verifies only the Potato clan's existing
+// leader password, never creates/replaces a resource-manager admin session.
+function avatarVoteAdminLogin_(p,key){
+ var props=PropertiesService.getScriptProperties(),now=Date.now(),slot='AVATAR_VOTE_ADMIN_LIMIT';
+ var limit=JSON.parse(props.getProperty(slot)||'{}');
+ if(Number(limit.until||0)>now)throw Error('로그인 시도가 많습니다. 10분 후 다시 시도해주세요.');
+ if(limit.until&&Number(limit.until)<=now)limit={fails:0,until:0};
+ var found=findClan_('ea36f0150d9e407d9f4329f2'),r=found.row;
+ if(typeof p.password!=='string'||!p.password||p.password.length>100||hash_(p.password,r[4])!==r[3]){
+  limit.fails=Number(limit.fails||0)+1;limit.until=limit.fails>=5?now+600000:0;
+  props.setProperty(slot,JSON.stringify(limit));throw Error('감자 클랜장 비밀번호가 맞지 않습니다.');
+ }
+ props.deleteProperty(slot);
+ var token=Utilities.getUuid().replace(/-/g,'')+Utilities.getUuid().replace(/-/g,'');
+ props.setProperty('AVATAR_VOTE_ADMIN_SESSION',JSON.stringify({hash:hash_(token,'avatar-vote-admin'),key:key,expires:now+3600000}));
+ return {ok:true,adminToken:token};
+}
+function avatarVoteRequireAdmin_(p,key){
+ var session=JSON.parse(PropertiesService.getScriptProperties().getProperty('AVATAR_VOTE_ADMIN_SESSION')||'null');
+ if(!session||session.expires<=Date.now()||session.key!==key||typeof p.adminToken!=='string'||!/^[a-f0-9]{64}$/i.test(p.adminToken)||session.hash!==hash_(p.adminToken,'avatar-vote-admin'))throw Error('아바타 관리자 로그인이 필요합니다.');
+}
+function avatarVoteReroll_(past,current){
+ var excluded={},old=current.options;
+ past.filter(function(r){return r.week<current.week;}).forEach(function(r){avatarVoteTally_(r.options,r.votes).winners.forEach(function(id){excluded[id]=true;});});
+ var ids=Array.from({length:127},function(_,i){return i+1;}).filter(function(id){return old.indexOf(id)<0&&!excluded[id];});
+ if(ids.length<6)ids=Array.from({length:127},function(_,i){return i+1;}).filter(function(id){return old.indexOf(id)<0;});
+ for(var i=ids.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=ids[i];ids[i]=ids[j];ids[j]=t;}
+ return ids.slice(0,6);
 }
