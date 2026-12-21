@@ -11,7 +11,7 @@
 <header><div><div class="brand">🥔 27서버 감자 클랜</div><h1>주간 아바타 투표</h1><p>다음 클랜전의 얼굴을 골라주세요.</p></div><button id="archiveBtn" class="outline" type="button">전체 127종</button></header>
 <section class="summary"><div class="meta"><span id="status" class="status">투표 연결 중</span><span id="count">—</span></div><p id="schedule">매주 일요일 오전 9시 ~ 월요일 밤 12시</p></section>
 <div id="notice" role="status">공동 투표 서버에 연결하고 있습니다.</div>
-<section class="admin-box" id="adminPanel" hidden aria-label="아바타 관리자"><h2>관리자 전용</h2><form id="adminLoginForm" class="admin-row"><input id="adminPassword" type="password" placeholder="감자 클랜장 비밀번호" aria-label="감자 클랜장 비밀번호" autocomplete="current-password" maxlength="100" required><button class="outline" id="adminLogin" type="submit">로그인</button></form><div id="adminControls" hidden><div class="admin-row"><button type="button" id="reroll" class="admin-reroll" disabled>↻ 후보 6종 다시 뽑기</button><button type="button" id="adminLogout" class="outline">로그아웃</button></div></div><p class="fine" id="adminHint" role="status">기존 감자 클랜장 비밀번호로 인증해야 합니다.</p></section><div class="section-head"><h2>이번 주 후보</h2><button id="refresh" class="outline" type="button">새로고침</button></div>
+<section class="admin-box" id="adminPanel" hidden aria-label="아바타 관리자"><h2>관리자 전용</h2><div id="adminLoginForm" class="admin-row"><input id="adminQrFile" type="file" accept="image/*" hidden><button class="outline" id="adminQrPhoto" type="button">개인 QR 사진으로 로그인</button><button class="outline" id="adminSavedQr" type="button">저장된 QR 사용</button></div><div id="adminControls" hidden><div class="admin-row"><button type="button" id="reroll" class="admin-reroll" disabled>↻ 후보 6종 다시 뽑기</button><button type="button" id="adminLogout" class="outline">로그아웃</button></div></div><p class="fine" id="adminHint" role="status">감자 클랜장 개인 QR로 인증합니다. QR 사진은 기기에서만 읽습니다.</p></section><div class="section-head"><h2>이번 주 후보</h2><button id="refresh" class="outline" type="button">새로고침</button></div>
 <div id="candidates" class="grid" aria-label="아바타 후보"></div>
 <div class="action"><button id="submit" class="primary" disabled>후보를 선택하세요</button><p class="subtext">브라우저당 1표 · 투표는 제출 후 변경할 수 없습니다.</p></div>
 <section class="history"><div class="section-head"><h2>지난 투표 결과</h2><button id="share" class="outline" type="button">링크 공유</button></div><div id="history"><p class="empty">투표 연결 후 지난 결과가 표시됩니다.</p></div><p class="fine">최다 득표 아바타로 화요일 클랜전에 맞춰 변경합니다. 동점이면 클랜장이 결정합니다. 아바타 번호와 이름은 사진 확인용입니다.</p></section>
@@ -33,13 +33,51 @@ try{if(adminMode)adminToken=sessionStorage.getItem(adminSlot)||'';}catch(e){}
 function adminDisplay(messageText=''){
  if(!adminMode)return;
  $('adminPanel').hidden=false;$('adminLoginForm').hidden=!!adminToken;$('adminControls').hidden=!adminToken;
- $('adminLogin').disabled=adminBusy;$('adminPassword').disabled=adminBusy;$('adminLogout').disabled=adminBusy;
+ $('adminQrPhoto').disabled=adminBusy;$('adminSavedQr').disabled=adminBusy;$('adminLogout').disabled=adminBusy;
  $('reroll').disabled=adminBusy||busy||!adminToken||!state?.isOpen||state.total!==0;
- $('adminHint').textContent=messageText||(!adminToken?'기존 감자 클랜장 비밀번호로 인증해야 합니다.':!state?'투표 서버에 연결하고 있습니다.':!state.isOpen?'마감된 투표는 변경할 수 없습니다.':state.total?'이미 투표한 클랜원이 있어 후보를 바꿀 수 없습니다.':'투표 참여 전에는 6종을 모두 다른 아바타로 교체할 수 있습니다.');
+ $('adminHint').textContent=messageText||(!adminToken?'감자 클랜장 개인 QR로 인증합니다. QR 사진은 기기에서만 읽습니다.':!state?'투표 서버에 연결하고 있습니다.':!state.isOpen?'마감된 투표는 변경할 수 없습니다.':state.total?'이미 투표한 클랜원이 있어 후보를 바꿀 수 없습니다.':'투표 참여 전에는 6종을 모두 다른 아바타로 교체할 수 있습니다.');
 }
 function clearAdmin(){adminToken='';try{sessionStorage.removeItem(adminSlot);}catch(e){}}
 async function restoreAdmin(){if(!adminMode)return;adminDisplay();if(!adminToken)return;adminBusy=true;adminDisplay();try{await rpc('adminStatus',{adminToken});}catch(e){clearAdmin();adminDisplay(e.message);}finally{adminBusy=false;adminDisplay();}}
-$('adminLoginForm').addEventListener('submit',async e=>{e.preventDefault();if(!adminMode||adminBusy)return;let err;adminBusy=true;adminDisplay();try{const result=await rpc('adminLogin',{password:$('adminPassword').value});adminToken=result.adminToken;try{sessionStorage.setItem(adminSlot,adminToken);}catch(e){}}catch(e){err=e.message;}finally{$('adminPassword').value='';adminBusy=false;adminDisplay(err);}});
+const potatoClanId='ea36f0150d9e407d9f4329f2';
+function parseAdminTicket(text){
+ if(typeof text!=='string'||!text.startsWith('CLAN-TICKET/1:')||text.length>1500)throw Error('감자 클랜 개인 QR 티켓 사진을 선택해주세요.');
+ let t;try{t=JSON.parse(text.slice('CLAN-TICKET/1:'.length));}catch(e){throw Error('개인 QR 티켓을 읽지 못했습니다.');}
+ if(t.v!==1||t.clanId!==potatoClanId||typeof t.nickname!=='string'||!t.nickname.trim()||t.nickname.length>24||t.nickname!==t.nickname.trim().normalize('NFKC')||typeof t.token!=='string'||!/^[a-f0-9]{64}$/.test(t.token))throw Error('감자 클랜 개인 QR 티켓을 확인해주세요.');
+ return {clanId:t.clanId,nickname:t.nickname,token:t.token};
+}
+let qrDecoder=null;
+function loadQrDecoder(){
+ if(typeof window.jsQR==='function')return Promise.resolve(window.jsQR);
+ if(qrDecoder)return qrDecoder;
+ qrDecoder=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='./jsQR.js';s.onload=()=>{if(typeof window.jsQR==='function')resolve(window.jsQR);else{qrDecoder=null;reject(Error('QR 판독기를 불러오지 못했습니다.'));}};s.onerror=()=>{qrDecoder=null;s.remove();reject(Error('QR 판독기를 불러오지 못했습니다. 새로고침해주세요.'));};document.head.append(s);});
+ return qrDecoder;
+}
+async function decodeAdminPhoto(file){
+ if(!file)throw Error('QR 사진을 선택해주세요.');
+ if(file.size>20*1024*1024)throw Error('QR 사진은 20MB 이하로 선택해주세요.');
+ const scan=await loadQrDecoder();let img=null,objectUrl=null;
+ try{
+  if(typeof createImageBitmap==='function'){try{img=await createImageBitmap(file);}catch(e){}}
+  if(!img){objectUrl=URL.createObjectURL(file);img=await new Promise((resolve,reject)=>{const p=new Image();p.onload=()=>resolve(p);p.onerror=()=>reject(Error('사진을 열지 못했습니다. PNG 또는 JPEG 사진을 선택해주세요.'));p.src=objectUrl;});}
+  const w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;if(!w||!h)throw Error('QR 사진을 열지 못했습니다.');
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
+  for(const max of [1600,2600,4000]){
+   const scale=Math.min(1,max/Math.max(w,h));canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+   const d=ctx.getImageData(0,0,canvas.width,canvas.height),qr=scan(d.data,d.width,d.height,{inversionAttempts:'attemptBoth'});if(qr?.data)return parseAdminTicket(qr.data);if(scale===1)break;
+  }
+  throw Error('QR 코드가 인식되지 않았습니다. QR 전체가 잘 보이는 원본 사진을 선택해주세요.');
+ }finally{if(objectUrl)URL.revokeObjectURL(objectUrl);if(img&&typeof img.close==='function')img.close();}
+}
+async function loginWithTicket(getTicket){
+ if(!adminMode||adminBusy)return;let err;adminBusy=true;adminDisplay('클랜장 QR을 확인하고 있습니다.');
+ try{const ticket=await getTicket(),result=await rpc('adminLogin',ticket);adminToken=result.adminToken;try{sessionStorage.setItem(adminSlot,adminToken);}catch(e){}}
+ catch(e){err=e.message;}
+ finally{$('adminQrFile').value='';adminBusy=false;adminDisplay(err);}
+}
+$('adminQrPhoto').addEventListener('click',()=>{if(!adminBusy)$('adminQrFile').click();});
+$('adminQrFile').addEventListener('change',()=>{const file=$('adminQrFile').files?.[0];if(file)loginWithTicket(()=>decodeAdminPhoto(file));});
+$('adminSavedQr').addEventListener('click',()=>loginWithTicket(()=>{const text=localStorage.getItem('clanMemberTicket:'+potatoClanId);if(!text)throw Error('이 브라우저에 저장된 감자 클랜 QR이 없습니다. 개인 QR 사진을 선택해주세요.');return parseAdminTicket(text);}));
 $('adminLogout').addEventListener('click',async()=>{if(adminBusy)return;adminBusy=true;adminDisplay();try{await rpc('adminLogout',{adminToken});}catch(e){}finally{clearAdmin();adminBusy=false;adminDisplay();}});
 $('reroll').addEventListener('click',async()=>{if(!adminMode||!adminToken||!state?.isOpen||state.total||busy||adminBusy)return;adminBusy=true;busy=true;adminDisplay();render();let msg;try{state=await rpc('reroll',{week:state.week,expectedOptions:state.options.map(o=>o.id),adminToken});selected=null;msg='새 후보 6종을 반영했습니다.';}catch(e){msg=e.message;if(msg.includes('관리자 로그인'))clearAdmin();}finally{adminBusy=false;busy=false;render();adminDisplay(msg);}});
 function message(text,show=true){$('notice').textContent=text;$('notice').hidden=!show;}

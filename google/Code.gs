@@ -956,25 +956,27 @@ function avatarVoteRpc_(p){
 
 
 // Avatar manager authentication: verifies only the Potato clan's existing
-// leader password, never creates/replaces a resource-manager admin session.
+// leader's bound personal QR, never creates/replaces a resource-manager admin session.
 function avatarVoteAdminLogin_(p,key){
  var props=PropertiesService.getScriptProperties(),now=Date.now(),slot='AVATAR_VOTE_ADMIN_LIMIT';
  var limit=JSON.parse(props.getProperty(slot)||'{}');
  if(Number(limit.until||0)>now)throw Error('로그인 시도가 많습니다. 10분 후 다시 시도해주세요.');
  if(limit.until&&Number(limit.until)<=now)limit={fails:0,until:0};
- var found=findClan_('ea36f0150d9e407d9f4329f2'),r=found.row;
- if(typeof p.password!=='string'||!p.password||p.password.length>100||hash_(p.password,r[4])!==r[3]){
+ var clanId='ea36f0150d9e407d9f4329f2',found=findClan_(clanId),clan=clanFrom_(found.row),binding=adminQrBinding_(clanId);
+ var pValid=p.clanId===clanId&&typeof p.nickname==='string'&&p.nickname.trim()&&p.nickname.length<=24&&typeof p.token==='string'&&/^[a-f0-9]{64}$/.test(p.token);
+ if(!pValid||!binding||!isAdminTicket_(clan,p)){
   limit.fails=Number(limit.fails||0)+1;limit.until=limit.fails>=5?now+600000:0;
-  props.setProperty(slot,JSON.stringify(limit));throw Error('감자 클랜장 비밀번호가 맞지 않습니다.');
+  props.setProperty(slot,JSON.stringify(limit));throw Error('감자 클랜장에게 연결된 개인 QR이 아닙니다. 클랜장 QR을 다시 선택해주세요.');
  }
  props.deleteProperty(slot);
  var token=Utilities.getUuid().replace(/-/g,'')+Utilities.getUuid().replace(/-/g,'');
- props.setProperty('AVATAR_VOTE_ADMIN_SESSION',JSON.stringify({hash:hash_(token,'avatar-vote-admin'),key:key,expires:now+3600000}));
+ props.setProperty('AVATAR_VOTE_ADMIN_SESSION',JSON.stringify({hash:hash_(token,'avatar-vote-admin'),key:key,expires:now+3600000,qr:hash_(JSON.stringify(binding),'admin-qr-binding')}));
  return {ok:true,adminToken:token};
 }
 function avatarVoteRequireAdmin_(p,key){
  var session=JSON.parse(PropertiesService.getScriptProperties().getProperty('AVATAR_VOTE_ADMIN_SESSION')||'null');
- if(!session||session.expires<=Date.now()||session.key!==key||typeof p.adminToken!=='string'||!/^[a-f0-9]{64}$/i.test(p.adminToken)||session.hash!==hash_(p.adminToken,'avatar-vote-admin'))throw Error('아바타 관리자 로그인이 필요합니다.');
+ if(!session||session.expires<=Date.now()||session.key!==key||!session.qr||typeof p.adminToken!=='string'||!/^[a-f0-9]{64}$/i.test(p.adminToken)||session.hash!==hash_(p.adminToken,'avatar-vote-admin'))throw Error('아바타 관리자 로그인이 필요합니다.');
+ if(!adminQrSessionValid_(findClan_('ea36f0150d9e407d9f4329f2'),session.qr))throw Error('아바타 관리자 로그인이 만료되었습니다. 새 QR로 다시 로그인해주세요.');
 }
 function avatarVoteReroll_(past,current){
  var excluded={},old=current.options;
