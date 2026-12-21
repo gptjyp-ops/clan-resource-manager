@@ -47,3 +47,15 @@ assert.equal(missingIssues('mount',{}, {level:{},ratio:{}})[0].code,'OCR-02','Lo
 assert.equal(missingIssues('mount',{amount:'10k',level:'100'},{}).length,0);
 assert.equal(missingIssues('mount',{amount:'10k',level:'93',progress:'0',target:'20'},{}).length,0);
 console.log('Wrong screen guidance, ordinary OCR failures, zero progress and maximum level passed.');
+
+// App forwards the scan code before the localized slot name and guidance.
+const helpBundle=await build({entryPoints:['src/ConnectionHelp.tsx'],bundle:true,write:false,platform:'browser',format:'esm',define:{'import.meta.env':'{}','process.env.NODE_ENV':'"production"'}});
+const {diagnoseError}=await import('data:text/javascript;base64,'+Buffer.from(helpBundle.outputFiles[0].text).toString('base64'));
+for(const message of ['OCR-06 · 스킬: 스킬 칸에 다른 종류의 사진이 감지되었습니다.','OCR-06 · Mount: Wrong screen','OCR-06 · 알 합성: 합성 칸에 일반 소환 화면을 올렸습니다.']){
+ const diagnosis=diagnoseError(message);
+ assert.equal(diagnosis.code,'CRM-PHOTO-006');
+ assert.equal(diagnosis.retry,false);
+}
+assert.equal(diagnoseError('OCR-060 · test').code,'CRM-GEN-001');
+assert.equal(diagnoseError('사진을 읽지 못했습니다.').code,'CRM-PHOTO-001');
+assert.equal(diagnoseError('Failed to fetch').code,'CRM-CON-004');

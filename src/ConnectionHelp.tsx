@@ -5,6 +5,7 @@ type ErrorKind='connection'|'credentials'|'invite'|'ticket'|'save'|'version'|'ad
 type Diagnosis={code:string;kind:ErrorKind;title:string;description:string;steps:string[];retry:boolean};
 type Rule={pattern:RegExp;diagnosis:Diagnosis};
 const guidance:Rule[]=[
+ {pattern:/^OCR-06\b/,diagnosis:{code:'CRM-PHOTO-006',kind:'save',title:'사진과 등록 칸을 확인해주세요',description:'선택한 칸에 필요한 화면 정보를 찾지 못했습니다.',steps:['스킬·알·탈것 중 사진에 맞는 칸을 선택해주세요.','소환 사진은 보유 수량과 레벨이, 합성 사진은 선택된 수량이 보이도록 올려주세요.'],retry:false}},
  {pattern:/구글 저장 연결을 열지 못|Google bridge timeout/i,diagnosis:{code:'CRM-CON-001',kind:'connection',title:'구글 연결 시간 초과',description:'구글 저장 화면에서 시작 응답을 받지 못했습니다. 브라우저 차단 또는 웹 앱 배포 문제일 수 있습니다.',steps:['카카오톡 등 앱 내부 브라우저가 아니라 크롬 또는 사파리 일반 탭에서 열어주세요.','와이파이와 모바일 데이터를 바꿔서 다시 시도해주세요.','광고 차단, VPN, 서드 파티 쿠키 차단 설정을 확인해주세요.','계속 실패하면 운영자가 자동 보고를 확인할 수 있도록 화면을 유지하거나 다시 열어주세요.'],retry:true}},
  {pattern:/응답이 늦어지고|response timed out/i,diagnosis:{code:'CRM-CON-002',kind:'connection',title:'구글 저장 요청 응답 지연',description:'연결은 시작됐지만 저장 서버의 응답이 늦어지고 있습니다. 저장 버튼을 눌렀다면 중복 등록 전에 현황을 확인해주세요.',steps:['현황을 새로고침해 요청이 이미 저장되었는지 확인해주세요.','다시 연결을 시도해주세요. 반복되는 오류는 운영자에게 자동 보고됩니다.'],retry:true}},
  {pattern:/구글 저장 연결이 아직 설정되지|웹 앱 배포를 먼저 확인|Google script.*not configured/i,diagnosis:{code:'CRM-CON-003',kind:'connection',title:'구글 저장 연결 설정 오류',description:'구글 웹 앱 주소 또는 배포 설정을 운영자가 확인해야 합니다.',steps:['운영자에게 오류 코드가 자동으로 전달되도록 보고를 시도합니다.','운영자는 Apps Script 배포 URL과 접근 권한을 점검해주세요.'],retry:false}},
