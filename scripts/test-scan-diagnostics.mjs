@@ -59,3 +59,27 @@ for(const message of ['OCR-06 · 스킬: 스킬 칸에 다른 종류의 사진�
 assert.equal(diagnoseError('OCR-060 · test').code,'CRM-GEN-001');
 assert.equal(diagnoseError('사진을 읽지 못했습니다.').code,'CRM-PHOTO-001');
 assert.equal(diagnoseError('Failed to fetch').code,'CRM-CON-004');
+
+// A local validation alert has a known origin, even when translated.
+const {readFileSync}=await import('node:fs');
+const app=readFileSync('src/App.tsx','utf8');
+const guide=app.match(/inputGuide&&<p ([^>]+)>\{inputGuide\}/)?.[1]||'';
+const {default:ts}=await import('typescript');
+const {runInNewContext}=await import('node:vm');
+const monitor=ts.transpileModule(readFileSync('src/GlobalErrorMonitor.tsx','utf8'),{
+ compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}
+}).outputText;
+const receivedCodes=[],hooks={};
+const alertNode=(textContent,validation=false)=>({
+ textContent,dataset:{},closest:()=>null,classList:{add(){}},
+ hasAttribute:name=>validation&&guide.includes(name)
+});
+const nodes=[alertNode('스킬 · 보유 수량 · 빈칸에 숫자를 입력해주세요.',true),
+ alertNode('Please enter at least one resource.',true),alertNode('Unknown failure'),alertNode('Failed to fetch')];
+const mock={exports:hooks,require:id=>id==='react'?{Component:class{},useEffect:fn=>fn()}:{
+ diagnoseError,reportClientError:async code=>{receivedCodes.push(code);}
+},location:{hash:'#clan=fake'},URLSearchParams,document:{getElementById:()=>({querySelectorAll:()=>nodes})},
+ MutationObserver:class{observe(){}},queueMicrotask};
+runInNewContext(monitor,mock);
+hooks.GlobalErrorMonitor();
+assert.deepEqual(receivedCodes,['CRM-SAVE-004','CRM-SAVE-004','CRM-GEN-001','CRM-CON-004']);

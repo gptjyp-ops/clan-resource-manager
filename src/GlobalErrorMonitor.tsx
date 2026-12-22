@@ -29,7 +29,7 @@ export function GlobalErrorMonitor(){
     if(!message)return;
     if(/\b(?:OCR|IMG)-\d{2}\b/.test(message))return; // Existing image diagnostics show their own precise code.
     const codeMatch=message.match(/\bCRM-[A-Z]+-\d{3}\b/);
-    const code=codeMatch?codeMatch[0]:diagnoseError(message).code;
+    const code=codeMatch?.[0]??(element.hasAttribute('data-inventory-validation')?'CRM-SAVE-004':diagnoseError(message).code);
     if(element.dataset.crmErrorCode===code)return;
     element.dataset.crmErrorCode=code;
     element.classList.add('crm-coded-error');
