@@ -223,9 +223,9 @@ export default function EliteManualRegistration(){
   </section>
   <section className="panel elite-weekly-results">
    <style>{`
-    /* Independent resource groups: the title and border remain distinct without relying on color alone. */
+    /* Plain rectangular, color-coded resource groups; no circular badges or icons. */
     .elite-manual .elite-input-cards { display: grid; grid-template-columns: minmax(0,1fr); gap: 18px; margin: 20px 0 6px; }
-    .elite-manual .registration .elite-input-card { min-width: 0; background: var(--input-tint); border: 2px solid var(--input-accent); border-radius: 12px; overflow: hidden; }
+    .elite-manual .registration .elite-input-card { min-width: 0; background: var(--input-tint); border: 2px solid var(--input-accent); border-radius: 0; overflow: hidden; }
     .elite-manual .elite-input-card[data-kind="skill"] { --input-accent:#673ab7; --input-tint:#f5f0ff; --input-ink:#39216f; }
     .elite-manual .elite-input-card[data-kind="egg"] { --input-accent:#a4620d; --input-tint:#fff6e7; --input-ink:#704209; }
     .elite-manual .elite-input-card[data-kind="mount"] { --input-accent:#2465a0; --input-tint:#eaf4ff; --input-ink:#19466f; }
