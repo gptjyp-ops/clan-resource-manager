@@ -110,3 +110,5 @@ assert.throws(()=>context.manualRegistration_('manualRemove',removeElite,eliteId
 eliteSheet.getRangeList=cells=>({setValue:value=>cells.forEach(cell=>{eliteRows[Number(cell.slice(1))-2][4]=value;})});
 context.manualRegistration_('manualRemove',removeElite,eliteId);
 assert.deepEqual(listElite(),[]);
+
+await import('./test-avatar-announcement.mjs');

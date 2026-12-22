@@ -890,6 +890,11 @@ function avatarVoteTally_(options,votes){
  var total=counts.reduce(function(sum,c){return sum+c.votes;},0),max=Math.max.apply(null,counts.map(function(c){return c.votes;}));
  return {counts:counts,total:total,winners:max?counts.filter(function(c){return c.votes===max;}).map(function(c){return c.id;}):[]};
 }
+function avatarVoteResult_(round,tally){
+ var winner=tally.winners.length===1?tally.winners[0]:tally.winners.indexOf(Number(round.finalWinner))>=0?Number(round.finalWinner):null;
+ var count=winner?tally.counts.find(function(c){return c.id===winner;}):null;
+ return {finalWinner:winner,winnerVotes:count?count.votes:null};
+}
 function avatarVoteCandidates_(past,week){
  var excluded={},previous=past.length?past[past.length-1].options:[];
  past.forEach(function(p){avatarVoteTally_(p.options,p.votes).winners.forEach(function(id){excluded[id]=true;});});
@@ -907,29 +912,31 @@ function avatarVoteSheet_(){
  if(id){book=SpreadsheetApp.openById(id);}else{
   book=SpreadsheetApp.create('27서버 감자 클랜 · 아바타 투표');
   var sheet=book.getSheets()[0];sheet.setName('avatar_rounds');
-  sheet.appendRow(['week','candidates_json','votes_json']);sheet.setFrozenRows(1);
+  sheet.appendRow(['week','candidates_json','votes_json','winner_id']);sheet.setFrozenRows(1);
   props.setProperty('AVATAR_VOTE_SHEET_ID',book.getId());
  }
- return book.getSheetByName('avatar_rounds');
+ var result=book.getSheetByName('avatar_rounds');
+ if(result.getMaxColumns()<4)result.insertColumnsAfter(result.getMaxColumns(),4-result.getMaxColumns());
+ return result;
 }
 function avatarVoteRpc_(p){
  p=p||{};
- if(['status','vote','adminLogin','adminStatus','adminLogout','reroll'].indexOf(p.action)<0)throw Error('지원하지 않는 투표 요청입니다.');
+ if(['status','vote','adminLogin','adminStatus','adminLogout','reroll','finalize'].indexOf(p.action)<0)throw Error('지원하지 않는 투표 요청입니다.');
  var voter=String(p.voter||'');
  if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(voter))throw Error('투표 브라우저를 확인할 수 없습니다.');
  var key=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,voter).map(function(b){return ('0'+((b+256)%256).toString(16)).slice(-2);}).join('');
  var lock=LockService.getScriptLock();if(!lock.tryLock(2000))throw Error('투표 요청이 많습니다. 잠시 후 다시 시도해주세요.');
  try{
   if(p.action==='adminLogin')return avatarVoteAdminLogin_(p,key);
-  if(p.action==='adminStatus'||p.action==='adminLogout'||p.action==='reroll')avatarVoteRequireAdmin_(p,key);
+  if(p.action==='adminStatus'||p.action==='adminLogout'||p.action==='reroll'||p.action==='finalize')avatarVoteRequireAdmin_(p,key);
   if(p.action==='adminStatus')return {ok:true};
   if(p.action==='adminLogout'){PropertiesService.getScriptProperties().deleteProperty('AVATAR_VOTE_ADMIN_SESSION');return {ok:true};}
   var window=avatarVoteWindow_(Date.now()),sheet=avatarVoteSheet_(),last=sheet.getLastRow();
-  var past=(last>1?sheet.getRange(2,1,last-1,3).getDisplayValues():[]).map(function(r,i){return {row:i+2,week:String(r[0]).replace(/^W:/,''),options:JSON.parse(r[1]),votes:JSON.parse(r[2])};}).sort(function(a,b){return a.week.localeCompare(b.week);});
+  var past=(last>1?sheet.getRange(2,1,last-1,4).getDisplayValues():[]).map(function(r,i){return {row:i+2,week:String(r[0]).replace(/^W:/,''),options:JSON.parse(r[1]),votes:JSON.parse(r[2]),finalWinner:Number(r[3])||null};}).sort(function(a,b){return a.week.localeCompare(b.week);});
   var current=past.find(function(r){return r.week===window.week;});
   if(!current){
-   current={row:last+1,week:window.week,options:avatarVoteCandidates_(past,window.week),votes:{}};
-   sheet.appendRow(['W:'+current.week,JSON.stringify(current.options),'{}']);
+   current={row:last+1,week:window.week,options:avatarVoteCandidates_(past,window.week),votes:{},finalWinner:null};
+   sheet.appendRow(['W:'+current.week,JSON.stringify(current.options),'{}','']);
    past.push(current);
   }
   if(p.action==='reroll'){
@@ -948,9 +955,22 @@ function avatarVoteRpc_(p){
     current.votes[key]=chosen;sheet.getRange(current.row,3).setValue(JSON.stringify(current.votes));
    }
   }
-  var tally=avatarVoteTally_(current.options,current.votes);
-  var history=past.filter(function(r){return r.week<window.week;}).slice(-12).reverse().map(function(r){var t=avatarVoteTally_(r.options,r.votes);return {week:r.week,winners:t.winners,total:t.total};});
-  return {ok:true,week:window.week,startsAt:window.startsAt,closesAt:window.closesAt,isOpen:window.isOpen,options:tally.counts,total:tally.total,winners:window.isOpen?[]:tally.winners,myVote:current.votes[key]||null,history:history};
+  if(p.action==='finalize'){
+   var target=window.isOpen?past.filter(function(r){return r.week<window.week;}).slice(-1)[0]:current;
+   if(!target||p.week!==target.week)throw Error('가장 최근에 마감된 투표만 확정할 수 있습니다.');
+   var targetTally=avatarVoteTally_(target.options,target.votes),chosenWinner=Number(p.id);
+   if(targetTally.winners.length<2||targetTally.winners.indexOf(chosenWinner)<0)throw Error('공동 1위 후보 중 선택해주세요.');
+   var previous=avatarVoteResult_(target,targetTally).finalWinner;
+   if(previous&&previous!==chosenWinner)throw Error('이미 아바타가 확정되었습니다.');
+   if(!previous){
+    sheet.getRange(1,4).setValue('winner_id');
+    sheet.getRange(target.row,4).setValue(chosenWinner);
+    target.finalWinner=chosenWinner;
+   }
+  }
+  var tally=avatarVoteTally_(current.options,current.votes),result=avatarVoteResult_(current,tally);
+  var history=past.filter(function(r){return r.week<window.week;}).slice(-12).reverse().map(function(r){var t=avatarVoteTally_(r.options,r.votes);var settled=avatarVoteResult_(r,t);return {week:r.week,winners:t.winners,total:t.total,finalWinner:settled.finalWinner,winnerVotes:settled.winnerVotes};});
+  return {ok:true,week:window.week,startsAt:window.startsAt,closesAt:window.closesAt,isOpen:window.isOpen,options:tally.counts,total:tally.total,winners:window.isOpen?[]:tally.winners,finalWinner:window.isOpen?null:result.finalWinner,winnerVotes:window.isOpen?null:result.winnerVotes,myVote:current.votes[key]||null,history:history};
  }finally{SpreadsheetApp.flush();lock.releaseLock();}
 }
 

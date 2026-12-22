@@ -32,12 +32,15 @@ dialog{background:#fff9eb;border:2px solid #dcbf89;border-radius:22px;box-shadow
 .admin-box{background:#fff8d9;border:1.5px dashed #c69c5c;border-radius:18px;box-shadow:0 3px 0 #e9cf9a55}.admin-row input{background:#fffdf5}.admin-reroll{background:#f7c969;color:#493019;border:1px solid #d6a34d;border-radius:12px;box-shadow:0 3px 0 #d6a34d}
 button:focus-visible{outline:3px solid #94612a;outline-offset:3px}
 @media(max-width:370px){.candidate{padding:7px 5px}.number{padding:2px 7px}.archive-grid>div{padding:2px}}
+
+.announcement{margin:0 0 20px;padding:18px;border:1.5px solid #b8d5ad;border-radius:20px;background:linear-gradient(135deg,#e5f5dc,#fffdf0 75%);box-shadow:0 4px 0 #b7d4a34d}.announcement[hidden]{display:none!important}.announcement.pending{background:#fff3d8;border-color:#e0be7d;box-shadow:0 4px 0 #e0be7d3d}.announcement-heading{margin:0 0 13px;color:#3b6745;font-size:19px;letter-spacing:-.04em}.announcement.pending .announcement-heading{color:#815317}.winner-info{display:flex;align-items:center;gap:14px}.winner-info .avatar{flex:0 0 86px;width:86px;margin:0;outline:2px solid white}.winner-text{flex:1;min-width:0}.winner-name{display:block;font-size:22px;font-weight:900;letter-spacing:-.04em;color:#35593d}.winner-date{font-size:13px;font-weight:700;color:#536b45;margin-top:4px}.winner-votes{font-size:13px;color:var(--muted);margin-top:3px}.winner-copy{width:100%;margin-top:14px;color:#fff;background:#548252;border:1px solid #3e6c3d;border-radius:13px;padding:12px;font-weight:800;box-shadow:0 3px 0 #3e6c3d}.winner-copy:active{transform:translateY(2px);box-shadow:none}.announcement-text{margin-top:12px;background:#ffffffa6;border:1px solid #c5d9b9;border-radius:12px;padding:12px;font:inherit;font-size:13px;color:#41553b;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}.tie-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}.tie-option{border:1px solid #dfc593;border-radius:13px;padding:8px;background:#fffdf4;color:var(--ink);font:inherit;min-width:0;display:flex;flex-direction:column;align-items:center;gap:5px}.tie-option .avatar{width:100%;max-width:76px}.tie-option strong{font-size:13px;text-align:center}.tie-option button{font-size:12px;font-weight:750;border:1px solid #c99443;background:#f7d184;border-radius:9px;color:#5b3c1b;padding:7px 4px;width:100%;margin-top:3px}.announce-feedback{font-size:12px;color:#3e6c3d;margin-top:8px;text-align:center;min-height:1em}.history-row .history-copy{font-size:12px;padding:7px 9px;flex:none}@media(max-width:370px){.announcement{padding:14px}.winner-info{gap:9px}.winner-info .avatar{width:70px;flex-basis:70px}.winner-name{font-size:19px}}
 </style>
 </head>
 <body><main>
 <header><div><div class="brand">🥔 27서버 감자 클랜</div><h1>주간 아바타 투표</h1><p>다음 클랜전의 얼굴을 골라주세요.</p></div><button id="archiveBtn" class="outline" type="button">전체 127종</button></header>
 <section class="summary"><div class="meta"><span id="status" class="status">투표 연결 중</span><span id="count">—</span></div><p id="schedule">매주 일요일 오전 9시 ~ 월요일 밤 12시</p></section>
 <div id="notice" role="status">공동 투표 서버에 연결하고 있습니다.</div>
+<section id="announcement" class="announcement" aria-label="이번 주 아바타 확정 공지" hidden></section>
 <section class="admin-box" id="adminPanel" hidden aria-label="아바타 관리자"><h2>관리자 전용</h2><div id="adminLoginForm" class="admin-row"><input id="adminQrFile" type="file" accept="image/*" hidden><button class="outline" id="adminQrPhoto" type="button">개인 QR 사진으로 로그인</button><button class="outline" id="adminSavedQr" type="button">저장된 QR 사용</button></div><div id="adminControls" hidden><div class="admin-row"><button type="button" id="reroll" class="admin-reroll" disabled>↻ 후보 6종 다시 뽑기</button><button type="button" id="adminLogout" class="outline">로그아웃</button></div></div><p class="fine" id="adminHint" role="status">감자 클랜장 개인 QR로 인증합니다. QR 사진은 기기에서만 읽습니다.</p></section><div class="section-head"><h2>이번 주 후보</h2><button id="refresh" class="outline" type="button">새로고침</button></div>
 <div id="candidates" class="grid" aria-label="아바타 후보"></div>
 <div class="action"><button id="submit" class="primary" disabled>후보를 선택하세요</button><p class="subtext">브라우저당 1표 · 투표는 제출 후 변경할 수 없습니다.</p></div>
@@ -62,7 +65,8 @@ function adminDisplay(messageText=''){
  $('adminPanel').hidden=false;$('adminLoginForm').hidden=!!adminToken;$('adminControls').hidden=!adminToken;
  $('adminQrPhoto').disabled=adminBusy;$('adminSavedQr').disabled=adminBusy;$('adminLogout').disabled=adminBusy;
  $('reroll').disabled=adminBusy||busy||!adminToken||!state?.isOpen||state.total!==0;
- $('adminHint').textContent=messageText||(!adminToken?'감자 클랜장 개인 QR로 인증합니다. QR 사진은 기기에서만 읽습니다.':!state?'투표 서버에 연결하고 있습니다.':!state.isOpen?'마감된 투표는 변경할 수 없습니다.':state.total?'이미 투표한 클랜원이 있어 후보를 바꿀 수 없습니다.':'투표 참여 전에는 6종을 모두 다른 아바타로 교체할 수 있습니다.');
+ $('adminHint').textContent=messageText||(!adminToken?'감자 클랜장 개인 QR로 인증합니다. QR 사진은 기기에서만 읽습니다.':!state?'투표 서버에 연결하고 있습니다.':!state.isOpen?'투표가 마감되었습니다. 공동 1위라면 아래에서 최종 아바타를 확정하세요.':state.total?'이미 투표한 클랜원이 있어 후보를 바꿀 수 없습니다.':'투표 참여 전에는 6종을 모두 다른 아바타로 교체할 수 있습니다.');
+ if(state)renderAnnouncement();
 }
 function clearAdmin(){adminToken='';try{sessionStorage.removeItem(adminSlot);}catch(e){}}
 async function restoreAdmin(){if(!adminMode)return;adminDisplay();if(!adminToken)return;adminBusy=true;adminDisplay();try{await rpc('adminStatus',{adminToken});}catch(e){clearAdmin();adminDisplay(e.message);}finally{adminBusy=false;adminDisplay();}}
@@ -108,7 +112,64 @@ $('adminSavedQr').addEventListener('click',()=>loginWithTicket(()=>{const text=l
 $('adminLogout').addEventListener('click',async()=>{if(adminBusy)return;adminBusy=true;adminDisplay();try{await rpc('adminLogout',{adminToken});}catch(e){}finally{clearAdmin();adminBusy=false;adminDisplay();}});
 $('reroll').addEventListener('click',async()=>{if(!adminMode||!adminToken||!state?.isOpen||state.total||busy||adminBusy)return;adminBusy=true;busy=true;adminDisplay();render();let msg;try{state=await rpc('reroll',{week:state.week,expectedOptions:state.options.map(o=>o.id),adminToken});selected=null;msg='새 후보 6종을 반영했습니다.';}catch(e){msg=e.message;if(msg.includes('관리자 로그인'))clearAdmin();}finally{adminBusy=false;busy=false;render();adminDisplay(msg);}});
 function message(text,show=true){$('notice').textContent=text;$('notice').hidden=!show;}
-function render(){const s=state;if(!s){adminDisplay();return;}adminDisplay();$('status').textContent=s.isOpen?'● 투표 진행 중':'● 투표 마감';$('count').textContent=s.total+'명 참여';$('schedule').textContent=fmt(s.startsAt)+' ~ '+fmt(s.closesAt);$('candidates').replaceChildren();s.options.forEach((opt,i)=>{const card=node('button','candidate'+((s.myVote||selected)===opt.id?' selected':'')+(s.winners.includes(opt.id)?' winner':''));card.type='button';card.disabled=busy||!s.isOpen||!!s.myVote;card.setAttribute('aria-pressed',String((s.myVote||selected)===opt.id));const top=node('div','top');top.append(node('span','number',String(i+1)+'번'),node('span','tick','✓'));card.append(top,makeAvatar(opt.id),node('strong','',names[opt.id-1]||'아바타 '+opt.id));const pct=s.total?Math.round(opt.votes/s.total*100):0;const result=node('div','result');result.append(node('span','',opt.votes+'표'),node('span','',pct+'%'));const bar=node('div','bar'),fill=node('div','fill');fill.style.width=pct+'%';bar.append(fill);card.append(result,bar);card.addEventListener('click',()=>{selected=opt.id;render();});$('candidates').append(card);});$('submit').disabled=busy||!s.isOpen||!!s.myVote||!selected;$('submit').textContent=busy?'처리 중…':s.myVote?'✓ 투표 완료':!s.isOpen?'투표 마감':selected?names[selected-1]+'에 투표하기':'후보를 선택하세요';$('history').replaceChildren();if(!s.history.length)$('history').append(node('p','empty','아직 지난 투표가 없어요.'));else s.history.forEach(item=>{const row=node('div','history-row');if(item.winners.length)row.append(makeAvatar(item.winners[0]));const info=node('div','flex');info.append(node('strong','',item.winners.length?item.winners.map(id=>names[id-1]).join(' · '):'득표 없음'),node('p','',item.week+(item.winners.length>1?' · 공동 1위':'')+' · '+item.total+'표'));row.append(info);$('history').append(row);});if(!s.isOpen)message(s.winners.length?s.winners.length>1?'공동 1위: '+s.winners.map(id=>names[id-1]).join(', ')+' · 클랜장이 최종 결정합니다.':'이번 주 당선: '+names[s.winners[0]-1]:'이번 주 투표는 득표 없이 종료되었습니다.');else if(s.myVote)message('투표가 등록되었습니다. 결과는 실시간으로 집계됩니다.');else message('',false);}
+
+function avatarResult(r){
+ if(!r||!Array.isArray(r.winners))return null;
+ const winner=r.winners.length===1?r.winners[0]:r.winners.includes(Number(r.finalWinner))?Number(r.finalWinner):null;
+ const voteCount=winner?(r.options?.find(o=>o.id===winner)?.votes??r.winnerVotes??(r.winners.length===1&&r.total===1?1:null)):null;
+ return {week:r.week,winners:r.winners,total:r.total,id:winner,votes:voteCount};
+}
+function latestClosedResult(s){return avatarResult(s.isOpen?s.history?.[0]:s);}
+function weekRange(week){
+ const start=new Date(week+'T00:00:00Z');
+ if(!Number.isFinite(start.getTime()))return week;
+ const f=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',weekday:'short'});
+ return f.format(new Date(start.getTime()+2*86400000))+' ~ '+f.format(new Date(start.getTime()+8*86400000));
+}
+function publicResultUrl(){return location.origin+location.pathname+'#announcement';}
+function announcementMessage(r){
+ return '📢 감자 클랜 주간 아바타 확정\n\n'+
+ '🥔 이번 클랜전 아바타: '+names[r.id-1]+' (전체 목록 '+r.id+'번)\n'+
+ '🗓 적용 기간: '+weekRange(r.week)+'\n'+
+ (r.votes!=null?'🗳 최종 득표: '+r.votes+'표 / 총 '+r.total+'표\n':'🗳 총 참여: '+r.total+'명\n')+
+ '\n클랜원 모두 위 아바타로 변경 부탁드립니다!\n매주 함께 아바타를 통일해 소속감과 재미를 더해보아요.\n\n아바타 이미지 확인: '+publicResultUrl();
+}
+async function copyAnnouncement(r,feedback){
+ const text=announcementMessage(r);
+ try{await navigator.clipboard.writeText(text);feedback.textContent='공지문을 복사했어요. 카카오톡에 붙여 넣어주세요.';}
+ catch(e){const field=document.createElement('textarea');field.value=text;field.setAttribute('readonly','');field.style.cssText='position:fixed;left:-10000px;top:0';document.body.append(field);field.select();let ok=false;try{ok=document.execCommand('copy');}catch(e){}field.remove();if(ok)feedback.textContent='공지문을 복사했어요. 카카오톡에 붙여 넣어주세요.';else window.prompt('아래 공지문을 복사해주세요.',text);}
+}
+function renderAnnouncement(){
+ const panel=$('announcement'),r=state?latestClosedResult(state):null;
+ if(!r||!r.winners.length){panel.hidden=true;panel.replaceChildren();return;}
+ panel.replaceChildren();panel.hidden=false;panel.classList.toggle('pending',!r.id);
+ if(!r.id){
+  panel.append(node('h2','announcement-heading','🤝 공동 1위 · 최종 결정 대기'),node('p','','적용 기간: '+weekRange(r.week)+' · 클랜장 확정 후 공지가 표시됩니다.'));
+  const grid=node('div','tie-grid');
+  for(const id of r.winners){
+   const item=node('div','tie-option');item.append(makeAvatar(id),node('strong','',names[id-1]||'아바타 '+id));
+   if(adminMode&&adminToken){const button=node('button','','최종 확정');button.type='button';button.disabled=adminBusy||busy;button.addEventListener('click',()=>finalizeWinner(r,id));item.append(button);}
+   grid.append(item);
+  }
+  panel.append(grid);return;
+ }
+ panel.append(node('h2','announcement-heading','🏆 이번 클랜전 아바타 확정'));
+ const row=node('div','winner-info'),info=node('div','winner-text');
+ info.append(node('strong','winner-name',names[r.id-1]||'아바타 '+r.id),node('p','winner-date',weekRange(r.week)),node('p','winner-votes','전체 목록 '+r.id+'번 · '+(r.votes!=null?r.votes+'표 / '+r.total+'표':'총 '+r.total+'표')+(r.winners.length>1?' · 클랜장 확정':'')));
+ row.append(makeAvatar(r.id),info);panel.append(row);
+ const pre=node('div','announcement-text',announcementMessage(r)),button=node('button','winner-copy','📋 카카오톡 공지문 복사'),feedback=node('p','announce-feedback','');
+ button.type='button';feedback.setAttribute('role','status');button.addEventListener('click',()=>copyAnnouncement(r,feedback));panel.append(pre,button,feedback);
+}
+async function finalizeWinner(r,id){
+ if(!adminMode||!adminToken||adminBusy||busy||r.id||!r.winners.includes(id))return;
+ if(!confirm((names[id-1]||'이 아바타')+'를 최종 아바타로 확정하시겠습니까? 확정 후 클랜원에게 공지됩니다.'))return;
+ adminBusy=true;busy=true;adminDisplay('최종 아바타를 확정하고 있습니다.');let err;
+ try{state=await rpc('finalize',{week:r.week,id,adminToken});}
+ catch(e){err=e.message;if(err.includes('관리자 로그인'))clearAdmin();}
+ finally{adminBusy=false;busy=false;render();adminDisplay(err||'최종 아바타 공지가 게시되었습니다.');if(err)message(err);}
+}
+
+function render(){const s=state;if(!s){adminDisplay();return;}adminDisplay();$('status').textContent=s.isOpen?'● 투표 진행 중':'● 투표 마감';$('count').textContent=s.total+'명 참여';$('schedule').textContent=fmt(s.startsAt)+' ~ '+fmt(s.closesAt);$('candidates').replaceChildren();s.options.forEach((opt,i)=>{const card=node('button','candidate'+((s.myVote||selected)===opt.id?' selected':'')+((avatarResult(s)?.id===opt.id||(!avatarResult(s)?.id&&s.winners.includes(opt.id)))?' winner':''));card.type='button';card.disabled=busy||!s.isOpen||!!s.myVote;card.setAttribute('aria-pressed',String((s.myVote||selected)===opt.id));const top=node('div','top');top.append(node('span','number',String(i+1)+'번'),node('span','tick','✓'));card.append(top,makeAvatar(opt.id),node('strong','',names[opt.id-1]||'아바타 '+opt.id));const pct=s.total?Math.round(opt.votes/s.total*100):0;const result=node('div','result');result.append(node('span','',opt.votes+'표'),node('span','',pct+'%'));const bar=node('div','bar'),fill=node('div','fill');fill.style.width=pct+'%';bar.append(fill);card.append(result,bar);card.addEventListener('click',()=>{selected=opt.id;render();});$('candidates').append(card);});$('submit').disabled=busy||!s.isOpen||!!s.myVote||!selected;$('submit').textContent=busy?'처리 중…':s.myVote?'✓ 투표 완료':!s.isOpen?'투표 마감':selected?names[selected-1]+'에 투표하기':'후보를 선택하세요';$('history').replaceChildren();if(!s.history.length)$('history').append(node('p','empty','아직 지난 투표가 없어요.'));else s.history.forEach(item=>{const row=node('div','history-row');const result=avatarResult(item);if(item.winners.length)row.append(makeAvatar(result.id||item.winners[0]));const info=node('div','flex');info.append(node('strong','',result.id?names[result.id-1]:item.winners.length?item.winners.map(id=>names[id-1]).join(' · '):'득표 없음'),node('p','',item.week+(item.winners.length>1?(result.id?' · 클랜장 확정':' · 공동 1위'):'')+' · '+item.total+'표'));row.append(info);$('history').append(row);});renderAnnouncement();if(!s.isOpen){const result=avatarResult(s);message(result.id?'이번 주 확정: '+names[result.id-1]:s.winners.length?'공동 1위: '+s.winners.map(id=>names[id-1]).join(', ')+' · 클랜장이 최종 결정합니다.':'이번 주 투표는 득표 없이 종료되었습니다.');}else if(s.myVote)message('투표가 등록되었습니다. 결과는 실시간으로 집계됩니다.');else message('',false);}
 async function refresh(){if(busy)return;let err;busy=true;$('refresh').disabled=true;adminDisplay();try{const next=await rpc('status');if(state?.week!==next.week||!next.options.some(o=>o.id===selected))selected=null;state=next;message('',false);}catch(e){err=e.message;message(err);if(!state){$('status').textContent='연결 확인 필요';$('count').textContent='—';}}finally{busy=false;$('refresh').disabled=false;if(state)render();else adminDisplay();if(err)message(err);}}
 $('submit').addEventListener('click',async()=>{if(!state||busy||!selected||!state.isOpen||state.myVote)return;if(!confirm(names[selected-1]+'에 투표할까요? 제출 후 변경할 수 없습니다.'))return;busy=true;render();let err;try{state=await rpc('vote',{week:state.week,id:selected});}catch(e){err=e.message;}finally{busy=false;render();if(err)message(err);}});
 $('refresh').addEventListener('click',refresh);$('archiveBtn').addEventListener('click',()=>{if(!$('all').children.length)names.forEach((name,i)=>{let item=node('div');item.append(makeAvatar(i+1),node('span','',String(i+1)+'. '+name));$('all').append(item);});$('archive').showModal();});$('closeArchive').addEventListener('click',()=> $('archive').close());$('share').addEventListener('click',async()=>{try{if(navigator.share){await navigator.share({title:document.title,url:location.origin+location.pathname});}else{await navigator.clipboard.writeText(location.origin+location.pathname);message('투표 링크를 복사했어요.');}}catch(e){if(e.name!=='AbortError')message('주소창의 링크를 복사해서 공유해주세요.');}});restoreAdmin();refresh();setInterval(()=>{if(!document.hidden)refresh()},15000);
