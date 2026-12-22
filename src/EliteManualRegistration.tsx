@@ -1,3 +1,4 @@
+import EliteOpponentInfo from './EliteOpponentInfo';
 import {EliteTechGuide} from './TechTreeGuide';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {clanAction} from './lib/api';
@@ -160,6 +161,7 @@ export default function EliteManualRegistration(){
   });
  }
  return <main className="elite-manual"><div className="workspace">
+  <EliteOpponentInfo/>
   <section className="panel registration">
    <h1>ELITE KOR 재화 등록</h1>
    <p>닉네임당 주 1회 등록 · 매주 월요일 오전 9시 초기화</p>
