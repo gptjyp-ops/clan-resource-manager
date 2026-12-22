@@ -47,6 +47,7 @@ button:focus-visible{outline:3px solid #94612a;outline-offset:3px}
 .candidate.confirmed,.candidate.confirmed:disabled{opacity:1;border:2px solid #568b45;background:#e0f5d2;box-shadow:0 0 0 2px #b6dba5;color:#285533}
 .confirmed-label{font-size:11px;font-weight:900;color:#34642f;white-space:nowrap}
 @media(max-width:370px){.announcement:not(.pending){padding:13px}.announcement:not(.pending) .winner-info{padding:10px;gap:10px}}
+.game-copy{margin-top:10px;background:#fffdf4;color:#365d38;border:1.5px solid #84ae76;box-shadow:0 3px 0 #c4d9b9}.game-copy:active{box-shadow:none}
 </style>
 </head>
 <body><main>
@@ -140,18 +141,18 @@ function weekRange(week){
  return f.format(new Date(start.getTime()+2*86400000))+' ~ '+f.format(new Date(start.getTime()+8*86400000));
 }
 function publicResultUrl(){return location.origin+location.pathname+'#announcement';}
-function announcementMessage(r){
+function announcementMessage(r,includeLink=true){
  return '📢 감자 클랜 이번 주 아바타 확정\n\n'+
  '⭐ 이번 주 아바타: '+names[r.id-1]+' ⭐\n'+
  '전체 목록 '+r.id+'번\n\n'+
  '🗓 적용 기간: '+weekRange(r.week)+'\n'+
  (r.votes!=null?'🗳 최종 득표: '+r.votes+'표 / 총 '+r.total+'표\n':'🗳 총 참여: '+r.total+'명\n')+
- '\n클랜원 모두 위 아바타로 변경 부탁드립니다!\n매주 함께 아바타를 통일해 소속감과 재미를 더해보아요.\n\n아바타 이미지 확인: '+publicResultUrl();
+ '\n클랜원 모두 위 아바타로 변경 부탁드립니다!\n매주 함께 아바타를 통일해 소속감과 재미를 더해보아요.'+(includeLink?'\n\n아바타 이미지 확인: '+publicResultUrl():'');
 }
-async function copyAnnouncement(r,feedback){
- const text=announcementMessage(r);
- try{await navigator.clipboard.writeText(text);feedback.textContent='공지문을 복사했어요. 카카오톡에 붙여 넣어주세요.';}
- catch(e){const field=document.createElement('textarea');field.value=text;field.setAttribute('readonly','');field.style.cssText='position:fixed;left:-10000px;top:0';document.body.append(field);field.select();let ok=false;try{ok=document.execCommand('copy');}catch(e){}field.remove();if(ok)feedback.textContent='공지문을 복사했어요. 카카오톡에 붙여 넣어주세요.';else window.prompt('아래 공지문을 복사해주세요.',text);}
+async function copyAnnouncement(r,feedback,includeLink=true){
+ const text=announcementMessage(r,includeLink),success=includeLink?'공지문을 복사했어요. 카카오톡에 붙여 넣어주세요.':'링크 없는 공지문을 복사했어요. 게임 채팅에 붙여 넣어주세요.';
+ try{await navigator.clipboard.writeText(text);feedback.textContent=success;}
+ catch(e){const field=document.createElement('textarea');field.value=text;field.setAttribute('readonly','');field.style.cssText='position:fixed;left:-10000px;top:0';document.body.append(field);field.select();let ok=false;try{ok=document.execCommand('copy');}catch(e){}field.remove();if(ok)feedback.textContent=success;else window.prompt('아래 공지문을 복사해주세요.',text);}
 }
 const announcementPhotos=new Map();
 let announcementSprite;
@@ -198,8 +199,8 @@ function renderAnnouncement(){
  const row=node('div','winner-info'),info=node('div','winner-text');
  info.append(node('strong','winner-name',names[r.id-1]||'아바타 '+r.id),node('p','winner-date',weekRange(r.week)),node('p','winner-votes','전체 목록 '+r.id+'번 · '+(r.votes!=null?r.votes+'표 / '+r.total+'표':'총 '+r.total+'표')+(r.winners.length>1?' · 클랜장 확정':'')));
  const preview=makeAvatar(r.id);row.append(preview,info);panel.append(row);
- const pre=node('div','announcement-text',announcementMessage(r)),button=node('button','winner-copy','📋 공지문 복사'),feedback=node('p','announce-feedback','');
- button.type='button';feedback.setAttribute('role','status');button.addEventListener('click',()=>copyAnnouncement(r,feedback));panel.append(pre,button,feedback);
+ const pre=node('div','announcement-text',announcementMessage(r)),button=node('button','winner-copy','📋 카카오톡 공지문 복사'),gameButton=node('button','winner-copy game-copy','🎮 게임 공지문 복사 (링크 없음)'),feedback=node('p','announce-feedback','');
+ button.type=gameButton.type='button';feedback.setAttribute('role','status');button.addEventListener('click',()=>copyAnnouncement(r,feedback));gameButton.addEventListener('click',()=>copyAnnouncement(r,feedback,false));panel.append(pre,button,gameButton,feedback);
  avatarPhoto(r.id).then(photo=>{
   if(!button.isConnected)return;
   const img=node('img','winner-photo');img.src=photo.url;img.alt=names[r.id-1]||'확정 아바타';img.width=photo.width;img.height=photo.height;preview.replaceWith(img);
