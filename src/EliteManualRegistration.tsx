@@ -180,7 +180,7 @@ export default function EliteManualRegistration(){
   <section className="panel registration">
    <h1>ELITE KOR 재화 등록</h1>
    <p>닉네임당 주 1회 등록 · 매주 월요일 오전 9시 초기화</p>
-   <form onSubmit={submit}>
+   <form className="elite-register-form" onSubmit={submit}>
     {available&&!extendedAvailable&&<p role="status">150레벨 등록 기능은 서버 업데이트 후 활성화됩니다.</p>}
     <p className="helper">현재 엘리트 클랜원 {eliteRosterNames.length}명 · 이번 주 등록 {registeredCount}명 · 미등록 {eliteRosterNames.length-registeredCount}명</p>
     <label className="number-field"><span>본인 게임 닉네임 선택</span>
@@ -190,16 +190,19 @@ export default function EliteManualRegistration(){
      </select>
     </label>
     <small className="helper">명단 확인: 2026-12-22 · 27서버 ELITE KOR [KRE]</small>
-    {[[fields[0]],fields.slice(1,3),fields.slice(3,5),[fields[5]]].map(row=>
-     <div key={row[0][0]}>
-     <div style={{display:'grid',gridTemplateColumns:row.length===2?'repeat(2,minmax(0,1fr))':'minmax(0,1fr)',gap:12}}>
+    <div className="elite-input-cards">
+    {resourcePages.map(({label,fields:row})=>
+     <section key={row[0][0]} className="elite-input-card" data-kind={row[0][0]} aria-labelledby={'elite-input-'+row[0][0]}>
+     <h2 id={'elite-input-'+row[0][0]} className="elite-input-title">{label}</h2>
+     <div className="elite-input-body">
+     <div className="elite-input-quantities" data-pair={row.length===2}>
       {row.map(([key,label])=><label key={key} className="number-field" style={{minWidth:0}}>
        <span>{label}{usesK(key)&&' (K)'}</span>
        <input name={key} required maxLength={24} inputMode={!usesK(key)?"numeric":"decimal"} pattern={!usesK(key)?"[0-9]+":"[0-9]+([.][0-9]{1,3})?[kK]?"} placeholder={!usesK(key)?"없으면 0":"예: 12.5"} style={{width:'100%',minWidth:0}}/>
       </label>)}
      </div>
-     {summonGroups.map(group=>group===row[0][0]&&<div key={group} style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:12,alignItems:'end'}}>
-      <label style={{gridColumn:'1 / -1'}}><input type="checkbox" name={group+'Heroic'} checked={heroic[group]} disabled={!extendedAvailable} style={{width:'auto'}} aria-label={summonNames[group]+' 영웅 이상'} onChange={e=>{
+     {summonGroups.map(group=>group===row[0][0]&&<div key={group} className="elite-input-summon">
+      <label className="elite-input-check elite-input-heroic"><input type="checkbox" name={group+'Heroic'} checked={heroic[group]} disabled={!extendedAvailable} style={{width:'auto'}} aria-label={summonNames[group]+' 영웅 이상'} onChange={e=>{
        const checked=e.target.checked;
        setHeroic(previous=>({...previous,[group]:checked}));
        if(!checked)setLevels(previous=>Number(previous[group])>100?{...previous,[group]:''}:previous);
@@ -208,16 +211,44 @@ export default function EliteManualRegistration(){
        <span>{summonNames[group]} 소환 레벨 (1~{eliteSummonMax(heroic[group])})</span>
        <input name={group+'Level'} type="number" min={1} max={eliteSummonMax(heroic[group])} step={1} inputMode="numeric" placeholder="선택 입력" value={levels[group]} onChange={e=>{const value=e.target.value;setLevels(previous=>({...previous,[group]:value}));}} style={{width:'100%',minWidth:0}}/>
       </label>
-      <label><input type="checkbox" name={group+'Waiting'} checked={eliteSummonWaiting(levels[group],heroic[group])} onChange={e=>{const checked=e.target.checked;setLevels(previous=>({...previous,[group]:checked?String(eliteSummonMax(heroic[group])):''}));}} style={{width:'auto'}} aria-label={summonNames[group]+' 승천대기'}/> 승천대기 ({eliteSummonMax(heroic[group])})</label>
+      <label className="elite-input-check elite-input-waiting"><input type="checkbox" name={group+'Waiting'} checked={eliteSummonWaiting(levels[group],heroic[group])} onChange={e=>{const checked=e.target.checked;setLevels(previous=>({...previous,[group]:checked?String(eliteSummonMax(heroic[group])):''}));}} style={{width:'auto'}} aria-label={summonNames[group]+' 승천대기'}/> 승천대기 ({eliteSummonMax(heroic[group])})</label>
      </div>)}
      </div>
+     </section>
     )}
+    </div>
     <button className="submit" disabled={busy||!available||!nickname||Boolean(selectedRow?.submittedAt)}>이번 주 재화 등록</button>
    </form>
    {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
   </section>
   <section className="panel elite-weekly-results">
    <style>{`
+    /* Independent resource groups: the title and border remain distinct without relying on color alone. */
+    .elite-manual .elite-input-cards { display: grid; grid-template-columns: minmax(0,1fr); gap: 18px; margin: 20px 0 6px; }
+    .elite-manual .registration .elite-input-card { min-width: 0; background: var(--input-tint); border: 2px solid var(--input-accent); border-radius: 12px; overflow: hidden; }
+    .elite-manual .elite-input-card[data-kind="skill"] { --input-accent:#673ab7; --input-tint:#f5f0ff; --input-ink:#39216f; }
+    .elite-manual .elite-input-card[data-kind="egg"] { --input-accent:#a4620d; --input-tint:#fff6e7; --input-ink:#704209; }
+    .elite-manual .elite-input-card[data-kind="mount"] { --input-accent:#2465a0; --input-tint:#eaf4ff; --input-ink:#19466f; }
+    .elite-manual .elite-input-card[data-kind="potion"] { --input-accent:#247747; --input-tint:#edf9f0; --input-ink:#175232; }
+    .elite-manual .registration .elite-input-title { margin: 0; padding: 10px 14px; background: var(--input-accent); color: #fff; font-size: 18px; line-height: 1.35; font-weight: 800; }
+    .elite-manual .registration .elite-input-body { padding: 14px; display: grid; gap: 12px; color: var(--input-ink); }
+    .elite-manual .elite-input-quantities { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; }
+    .elite-manual .elite-input-quantities[data-pair="true"] { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .elite-manual .elite-input-summon { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px 12px; align-items: end; border-top: 1px solid var(--input-accent); padding-top: 12px; }
+    .elite-manual .registration .elite-input-card .number-field { min-width: 0; margin: 0; }
+    .elite-manual .registration .elite-input-card .number-field > span { color: var(--input-ink); font-size: 14px; font-weight: 700; line-height: 1.4; margin-bottom: 6px; overflow-wrap: anywhere; }
+    .elite-manual .registration .elite-input-card input:not([type="checkbox"]) { background: #fff; color: #162434; border: 1px solid var(--input-accent); min-height: 44px; padding: 9px 10px; font-size: 16px; }
+    .elite-manual .registration .elite-input-card .elite-input-check { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; color: var(--input-ink); font-size: 14px; line-height: 1.4; font-weight: 700; }
+    .elite-manual .registration .elite-input-card .elite-input-check input[type="checkbox"] { flex: 0 0 22px; width: 22px; height: 22px; margin: 0; padding: 0; accent-color: var(--input-accent); }
+    .elite-manual .elite-input-heroic { grid-column: 1 / -1; }
+    .elite-manual .elite-input-waiting { align-self: end; }
+    @media (max-width: 420px) {
+     .elite-manual .registration .elite-register-form { padding-inline: 12px; }
+     .elite-manual .registration .elite-input-body { padding: 12px; }
+     .elite-manual .elite-input-quantities, .elite-manual .elite-input-summon { gap: 10px; }
+     .elite-manual .elite-input-summon { grid-template-columns: minmax(0,1fr); }
+     .elite-manual .registration .elite-input-card .elite-input-check { min-height: 40px; }
+    }
     .elite-registration-gem { display: inline-block; margin-inline-start: 4px; }
     .elite-registration-gem summary { display: inline-flex; justify-content: center; min-width: 24px; color: #6d28a8; cursor: pointer; list-style: none; }
     .elite-registration-gem summary::-webkit-details-marker { display: none; }
