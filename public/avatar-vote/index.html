@@ -35,7 +35,7 @@ button:focus-visible{outline:3px solid #94612a;outline-offset:3px}
 
 .announcement{margin:0 0 20px;padding:18px;border:1.5px solid #b8d5ad;border-radius:20px;background:linear-gradient(135deg,#e5f5dc,#fffdf0 75%);box-shadow:0 4px 0 #b7d4a34d}.announcement[hidden]{display:none!important}.announcement.pending{background:#fff3d8;border-color:#e0be7d;box-shadow:0 4px 0 #e0be7d3d}.announcement-heading{margin:0 0 13px;color:#3b6745;font-size:19px;letter-spacing:-.04em}.announcement.pending .announcement-heading{color:#815317}.winner-info{display:flex;align-items:center;gap:14px}.winner-info .avatar{flex:0 0 86px;width:86px;margin:0;outline:2px solid white}.winner-text{flex:1;min-width:0}.winner-name{display:block;font-size:22px;font-weight:900;letter-spacing:-.04em;color:#35593d}.winner-date{font-size:13px;font-weight:700;color:#536b45;margin-top:4px}.winner-votes{font-size:13px;color:var(--muted);margin-top:3px}.winner-copy{width:100%;margin-top:14px;color:#fff;background:#548252;border:1px solid #3e6c3d;border-radius:13px;padding:12px;font-weight:800;box-shadow:0 3px 0 #3e6c3d}.winner-copy:active{transform:translateY(2px);box-shadow:none}.announcement-text{margin-top:12px;background:#ffffffa6;border:1px solid #c5d9b9;border-radius:12px;padding:12px;font:inherit;font-size:13px;color:#41553b;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}.tie-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}.tie-option{border:1px solid #dfc593;border-radius:13px;padding:8px;background:#fffdf4;color:var(--ink);font:inherit;min-width:0;display:flex;flex-direction:column;align-items:center;gap:5px}.tie-option .avatar{width:100%;max-width:76px}.tie-option strong{font-size:13px;text-align:center}.tie-option button{font-size:12px;font-weight:750;border:1px solid #c99443;background:#f7d184;border-radius:9px;color:#5b3c1b;padding:7px 4px;width:100%;margin-top:3px}.announce-feedback{font-size:12px;color:#3e6c3d;margin-top:8px;text-align:center;min-height:1em}.history-row .history-copy{font-size:12px;padding:7px 9px;flex:none}@media(max-width:370px){.announcement{padding:14px}.winner-info{gap:9px}.winner-info .avatar{width:70px;flex-basis:70px}.winner-name{font-size:19px}}
 
-.winner-info .avatar,.winner-photo{width:100px;max-width:100px;flex:0 0 100px;height:100px;object-fit:contain;margin:0;border-radius:12px;outline:2px solid white}.winner-photo{display:block;background:#fff}.photo-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.photo-actions .winner-copy{grid-column:1/-1;margin:0}.photo-action{padding:11px 6px;border:1px solid #a7c49b;border-radius:12px;color:#35593d;background:#fffdf7;text-align:center;font:inherit;font-size:13px;font-weight:750;text-decoration:none;line-height:1.4;cursor:pointer}.photo-action[aria-disabled=true]{opacity:.55;pointer-events:none}.photo-help{font-size:12px;color:#536b45;margin:8px 0 0}.winner-votes{color:#536b45}@media(max-width:370px){.winner-info .avatar,.winner-photo{width:100px;flex-basis:100px}}
+.winner-info .avatar,.winner-photo{width:100px;max-width:100px;flex:0 0 100px;height:100px;object-fit:contain;margin:0;border-radius:12px;outline:2px solid white}.winner-photo{display:block;background:#fff}.winner-votes{color:#536b45}@media(max-width:370px){.winner-info .avatar,.winner-photo{width:100px;flex-basis:100px}}
 </style>
 </head>
 <body><main>
@@ -168,17 +168,6 @@ function avatarPhoto(id){
  }
  return announcementPhotos.get(id);
 }
-async function shareAnnouncementPhoto(r,photo,feedback){
- try{
-  const file=new File([photo.blob],photo.filename,{type:'image/png'});
-  const data={title:'감자 클랜 주간 아바타 확정',text:announcementMessage(r),files:[file]};
-  if(!navigator.share||!navigator.canShare||!navigator.canShare(data)){
-   feedback.textContent='이 브라우저는 사진과 글을 함께 공유할 수 없어요. 사진 저장과 공지문 복사를 이용해주세요.';return;
-  }
-  await navigator.share(data);
-  feedback.textContent='공유를 요청했어요. 카카오톡에서 사진과 공지문이 함께 들어갔는지 확인해주세요.';
- }catch(e){if(e.name!=='AbortError')feedback.textContent='사진 공유가 제한되어 있어요. 사진 저장과 공지문 복사를 이용해주세요.';}
-}
 function renderAnnouncement(){
  const panel=$('announcement'),r=state?latestClosedResult(state):null;
  if(!r||!r.winners.length){panel.hidden=true;panel.replaceChildren();return;}
@@ -197,15 +186,12 @@ function renderAnnouncement(){
  const row=node('div','winner-info'),info=node('div','winner-text');
  info.append(node('strong','winner-name',names[r.id-1]||'아바타 '+r.id),node('p','winner-date',weekRange(r.week)),node('p','winner-votes','전체 목록 '+r.id+'번 · '+(r.votes!=null?r.votes+'표 / '+r.total+'표':'총 '+r.total+'표')+(r.winners.length>1?' · 클랜장 확정':'')));
  const preview=makeAvatar(r.id);row.append(preview,info);panel.append(row);
- const pre=node('div','announcement-text',announcementMessage(r)),button=node('button','winner-copy','📤 사진 + 공지 공유'),copy=node('button','photo-action','📋 공지문 복사'),save=node('a','photo-action','⬇ 사진 저장 (PNG)'),feedback=node('p','announce-feedback',''),help=node('p','photo-help','원본 사진 준비 중…'),actions=node('div','photo-actions');
- button.type=copy.type='button';button.disabled=true;save.setAttribute('aria-disabled','true');feedback.setAttribute('role','status');copy.addEventListener('click',()=>copyAnnouncement(r,feedback));actions.append(button,copy,save);panel.append(pre,actions,help,feedback);
+ const pre=node('div','announcement-text',announcementMessage(r)),button=node('button','winner-copy','📋 공지문 복사'),feedback=node('p','announce-feedback','');
+ button.type='button';feedback.setAttribute('role','status');button.addEventListener('click',()=>copyAnnouncement(r,feedback));panel.append(pre,button,feedback);
  avatarPhoto(r.id).then(photo=>{
   if(!button.isConnected)return;
   const img=node('img','winner-photo');img.src=photo.url;img.alt=names[r.id-1]||'확정 아바타';img.width=photo.width;img.height=photo.height;preview.replaceWith(img);
-  save.href=photo.url;save.download=photo.filename;save.removeAttribute('aria-disabled');
-  button.disabled=false;button.addEventListener('click',()=>shareAnnouncementPhoto(r,photo,feedback));
-  help.textContent='사진 PNG · '+photo.width+' × '+photo.height+'px · 해상도 유지. 공유 앱에 따라 글은 별도로 붙여 넣어야 할 수 있어요.';
- }).catch(()=>{if(button.isConnected){help.textContent='사진 준비에 실패했어요. 새로고침 후 다시 시도해주세요.';}});
+ }).catch(()=>{/* Keep the original sprite preview if PNG preparation fails. */});
 }
 async function finalizeWinner(r,id){
  if(!adminMode||!adminToken||adminBusy||busy||r.id||!r.winners.includes(id))return;
