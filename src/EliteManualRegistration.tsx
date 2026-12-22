@@ -6,6 +6,12 @@ import {quantity} from './lib/inventory';
 import {eliteSummonMax,eliteSummonWaiting} from './lib/elite-summon';
 
 export const eliteManualClanId='f768d7c5332948cbb1f7ec5f';
+// ELITE KOR [KRE], server 27. Public roster observed 2026-12-22 (49/50).
+// https://forgemaster.pro/ko/live/clan.html#k=85cb837a8b952483
+const eliteRosterNames=["FireFighter119","ViridHeart22617","Burgundy","Ergosphere","vigra100mg","JADENG","Suineg","Bottomsup","ddajjiman","MOTEL","DG4221","oPOLICEo","ExNight","PinkSBPricess","TollHouse","godisdie","ZonTom","ZAKU7896","kirr","YoUzErG","FuryHeaven","NDD","winmin","CreStar","qkr13579","LeeT1000","rlaehrwk","nuynim","cokufafa527","Nugaba","lottegiantss","YoonSeongJin","Fivetaewon","Bbanggu","leesamsam123","chelsea","Mitsuri","duckgoo","Snooopy","pty","attorneyatlaw","IMGOD786","dubucutter","IYOOI","luna1004","treestar","GOSSAJANG88","Europa","pirateking9"] as const;
+const nicknameKey=(value:string)=>value.trim().normalize('NFKC').toLowerCase();
+const eliteRosterKeys=new Set<string>(eliteRosterNames.map(nicknameKey));
+const eliteSelectNames=[...eliteRosterNames].sort((a,b)=>a.localeCompare(b,'en',{sensitivity:'base'}));
 const fields=[['skill','스킬'],['egg','알 개수'],['eggMerge','알 합성'],['mount','탈것 개수'],['mountMerge','탈것 합성수'],['potion','녹색 물약']] as const;
 const resourcePages=[
  {label:'스킬',days:'1·3일차',fields:[fields[0]]},
@@ -75,7 +81,14 @@ export default function EliteManualRegistration(){
  }
 
  const query=search.trim().normalize('NFKC').toLowerCase();
- const matchingRows=rows.filter(row=>row.nickname.normalize('NFKC').toLowerCase().includes(query));
+ const recordsByName=new Map(rows.map(row=>[nicknameKey(row.nickname),row]));
+ // Preserve saved records, including historical names outside the current public roster.
+ // Names with no saved record appear as unregistered without creating or deleting server rows.
+ const currentRows:Registration[]=eliteRosterNames.map(name=>recordsByName.get(nicknameKey(name))??{nickname:name,amounts:{},submittedAt:''});
+ const displayRows=[...currentRows,...rows.filter(row=>!eliteRosterKeys.has(nicknameKey(row.nickname)))];
+ const registeredCount=currentRows.filter(row=>Boolean(row.submittedAt)).length;
+ const selectedRow=nickname?recordsByName.get(nicknameKey(nickname)):undefined;
+ const matchingRows=displayRows.filter(row=>nicknameKey(row.nickname).includes(query));
  function rankRows(key:string,direction:typeof sortDirection){
   const sortAmount=(row:Registration)=>{
    const value=row.amounts[key as typeof fields[number][0]];
@@ -107,6 +120,8 @@ export default function EliteManualRegistration(){
   event.preventDefault();
   const form=event.currentTarget,data=new FormData(form);
   await run(async()=>{
+   if(!nickname||!eliteRosterKeys.has(nicknameKey(nickname)))throw Error('현재 엘리트 클랜 명단에서 본인 닉네임을 선택해주세요.');
+   if(selectedRow?.submittedAt)throw Error('이 닉네임은 이번 주에 이미 등록됐습니다.');
    if(!extendedAvailable&&summonGroups.some(group=>heroic[group]))throw Error('150레벨 등록 기능은 서버 업데이트 후 이용해주세요.');
    await clanAction('manualSubmit',{nickname,amounts:{
     ...Object.fromEntries(fields.map(([key])=>[key,usesK(key)?String(data.get(key)).trim().replace(/k$/i,'')+'k':data.get(key)])),
@@ -167,7 +182,14 @@ export default function EliteManualRegistration(){
    <p>닉네임당 주 1회 등록 · 매주 월요일 오전 9시 초기화</p>
    <form onSubmit={submit}>
     {available&&!extendedAvailable&&<p role="status">150레벨 등록 기능은 서버 업데이트 후 활성화됩니다.</p>}
-    <label>게임 닉네임 <input required maxLength={24} value={nickname} onChange={e=>setNickname(e.target.value)}/></label>
+    <p className="helper">현재 엘리트 클랜원 {eliteRosterNames.length}명 · 이번 주 등록 {registeredCount}명 · 미등록 {eliteRosterNames.length-registeredCount}명</p>
+    <label className="number-field"><span>본인 게임 닉네임 선택</span>
+     <select required value={nickname} disabled={busy||!available} onChange={e=>setNickname(e.target.value)} style={{width:'100%',minHeight:44,padding:'8px 12px',border:'1px solid #95684b',borderRadius:8,background:'#fffdf8',color:'#33241d'}}>
+      <option value="">본인 닉네임을 선택해주세요</option>
+      {eliteSelectNames.map(name=><option key={name} value={name} disabled={Boolean(recordsByName.get(nicknameKey(name))?.submittedAt)}>{name}{recordsByName.get(nicknameKey(name))?.submittedAt?' · 이번 주 등록 완료':''}</option>)}
+     </select>
+    </label>
+    <small className="helper">명단 확인: 2026-12-22 · 27서버 ELITE KOR [KRE]</small>
     {[[fields[0]],fields.slice(1,3),fields.slice(3,5),[fields[5]]].map(row=>
      <div key={row[0][0]}>
      <div style={{display:'grid',gridTemplateColumns:row.length===2?'repeat(2,minmax(0,1fr))':'minmax(0,1fr)',gap:12}}>
@@ -190,7 +212,7 @@ export default function EliteManualRegistration(){
      </div>)}
      </div>
     )}
-    <button className="submit" disabled={busy||!available}>이번 주 재화 등록</button>
+    <button className="submit" disabled={busy||!available||!nickname||Boolean(selectedRow?.submittedAt)}>이번 주 재화 등록</button>
    </form>
    {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
   </section>
@@ -254,8 +276,8 @@ export default function EliteManualRegistration(){
    <h2>이번 주 등록 현황</h2>
    <EliteTechGuide/>
    <div className="elite-results-tools">
-   {rows.length>0&&<label className="number-field"><span>닉네임 검색</span><input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="닉네임 일부 입력"/></label>}
-   {rows.length>0&&<label className="number-field"><span>등록 재화 정렬</span>
+   {displayRows.length>0&&<label className="number-field"><span>닉네임 검색</span><input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="닉네임 일부 입력"/></label>}
+   {displayRows.length>0&&<label className="number-field"><span>등록 재화 정렬</span>
     <select value={sortBy} onChange={e=>setSortBy(e.target.value)}>
      <option value="waiting">승천대기 우선</option>
      <option value="unregistered">미등록 우선</option>
@@ -264,7 +286,7 @@ export default function EliteManualRegistration(){
    </label>}
    <button type="button" disabled={busy} onClick={()=>void run(refresh)}>새로고침</button>
    </div>
-   {rows.length===0?<p>표시할 등록 내역이 없습니다.</p>:matchingRows.length===0?<p role="status">일치하는 닉네임이 없습니다.</p>:<>
+   {displayRows.length===0?<p>표시할 등록 내역이 없습니다.</p>:matchingRows.length===0?<p role="status">일치하는 닉네임이 없습니다.</p>:<>
    <div className="elite-resource-navigation" role="group" aria-label="재화 화면 선택">
     {resourcePages.map(({label},index)=><button key={label} type="button" aria-pressed={index===resourcePage} onClick={()=>{
      selectResourcePage(index);
@@ -292,6 +314,7 @@ export default function EliteManualRegistration(){
        </th>)}</tr></thead>
        <tbody>{rankedRows.map((row,index)=><tr key={row.nickname}>
         <th scope="row"><span className="elite-member-name"><span className="elite-member-order">{index+1}</span><span>{row.nickname}<RegistrationGem amounts={row.amounts}/></span></span>
+         {!eliteRosterKeys.has(nicknameKey(row.nickname))&&<small className="elite-waiting">현재 명단 외 · 기존 기록</small>}
          {!row.submittedAt&&<small className="elite-waiting">미등록</small>}
          {adminToken&&row.rosterVersion&&<button type="button" disabled={busy} onClick={()=>{setPending(null);setEditing(row);setNewNickname(row.nickname);}}>닉네임 수정</button>}
          {adminToken&&row.submittedAt&&<button type="button" disabled={busy} onClick={()=>{setEditing(null);setPending(row);}}>등록 취소</button>}
