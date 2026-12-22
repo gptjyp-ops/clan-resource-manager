@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 108" width="420" height="108">
+ <defs>
+  <radialGradient id="halo"><stop stop-color="#ffe493" stop-opacity=".9"/><stop offset="1" stop-color="#ffc356" stop-opacity="0"/></radialGradient>
+  <g id="lamp"><circle cy="9" r="14" fill="url(#halo)"/><path stroke="#bc9355" stroke-width="3" d="M0 0v5"/><ellipse cy="9" rx="3.5" ry="5" fill="currentColor"/><circle cx="-1" cy="7" r="1.4" fill="white"/></g>
+  <g id="pine">
+   <path fill="#0c524a" d="M0 0l15 24-6-1 14 21-9-2 17 24q-31 9-62 0l17-24-9 2 14-21-6 1Z"/>
+   <path fill="#349580" d="M0 0l-6 19 6-2-13 23 11-5-14 28 16-6 10 8-6-24 9 3-10-23 5 2Z"/>
+   <path fill="#e0f7ff" d="M0 0l15 24-13-6-6 4-4-2-7 4ZM-23 44l10-15-3 10 9-2-5 6ZM23 44l-9-7 3-2ZM-31 66l13-18-5 13 9-2-5 7ZM31 66l-15-6 6-1-2-8Z"/>
+  </g>
+  <g id="tree">
+   <use href="#pine"/>
+   <path d="M-12 22Q4 35 14 27M-18 40Q2 54 20 41" fill="none" stroke="#ffc964" stroke-width="1.6" stroke-dasharray="2 2"/>
+   <circle r="19" fill="url(#halo)"/><path fill="#ffeb91" d="M0-10l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1Z"/>
+   <g fill="#ff4d51"><circle cx="-6" cy="30" r="3"/><circle cx="12" cy="49" r="4"/><circle cx="-15" cy="56" r="3"/></g>
+   <g fill="#fff5af"><circle cx="7" cy="21" r="2"/><circle cy="42" r="3"/><circle cx="-4" cy="58" r="2.5"/></g>
+  </g>
+ </defs>
+ <path d="M0 4Q105 58 210 4Q315 58 420 4" fill="none" stroke="#56837b" stroke-width="2"/>
+ <g color="#ff6565"><use href="#lamp" x="20" y="13"/><use href="#lamp" x="159" y="24"/><use href="#lamp" x="292" y="30"/></g>
+ <g color="#ffec95"><use href="#lamp" x="52" y="24"/><use href="#lamp" x="191" y="13"/><use href="#lamp" x="330" y="30"/><use href="#lamp" x="400" y="13"/></g>
+ <g color="#76ffda"><use href="#lamp" x="87" y="30"/><use href="#lamp" x="230" y="13"/><use href="#lamp" x="365" y="25"/></g>
+ <g color="#ffeacc"><use href="#lamp" x="123" y="30"/><use href="#lamp" x="260" y="24"/></g>
+ <g opacity=".6"><use href="#pine" transform="translate(15 57) scale(.7)"/><use href="#pine" transform="translate(85 70) scale(.5)"/><use href="#pine" transform="translate(244 58) scale(.7)"/><use href="#pine" transform="translate(385 52) scale(.8)"/></g>
+ <use href="#tree" transform="translate(52 43) scale(.86)"/><use href="#tree" transform="translate(210 24) scale(1.15)"/><use href="#tree" transform="translate(350 48) scale(.78)"/>
+ <path fill="#8bb9ce" d="M0 95Q50 83 115 94T240 89T360 94Q392 102 420 95V108H0Z"/>
+ <path fill="#e6f7ff" d="M0 101Q60 88 136 101T300 96Q345 87 389 100L420 101V108H0Z"/>
+</svg>
