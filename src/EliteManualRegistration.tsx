@@ -243,7 +243,7 @@ export default function EliteManualRegistration(){
     .elite-manual .elite-input-heroic { grid-column: 1 / -1; }
     .elite-manual .elite-input-waiting { align-self: end; }
     @media (max-width: 420px) {
-     .elite-manual .registration .elite-register-form { padding-inline: 12px; }
+     .elite-manual .registration .elite-register-form { margin-inline: 0; padding-inline: 12px; }
      .elite-manual .registration .elite-input-body { padding: 12px; }
      .elite-manual .elite-input-quantities, .elite-manual .elite-input-summon { gap: 10px; }
      .elite-manual .elite-input-summon { grid-template-columns: minmax(0,1fr); }
