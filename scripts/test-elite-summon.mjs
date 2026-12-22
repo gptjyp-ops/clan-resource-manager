@@ -51,3 +51,6 @@ assert.equal(submit('shortcut',{eggHeroic:'yes',eggLevel:'',eggWaiting:'yes'}).o
 assert.equal(call('manualList').manualRecords.find(r=>r.nickname==='shortcut').amounts.eggLevel,'150');
 assert.throws(()=>context.manualRegistration_('manualList',{},'other-clan',null),/수기 등록/);
 console.log('Elite extended summon: independent caps, waiting status, legacy input, persistence, validation and clan isolation passed.');
+
+// Render the actual registration screen with an isolated mock before release.
+await import('./test-elite-resource-ui.mjs');
