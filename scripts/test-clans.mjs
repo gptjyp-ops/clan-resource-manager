@@ -453,3 +453,51 @@ assert.equal(action('addPotatoRosterMembers',{...potatoSession,nicknames:['Parti
 assert.deepEqual(action('addPotatoRosterMembers',{...potatoSession,nicknames:[' FromPhoto ','fromphoto','old-name','GameName']}).addedNicknames,['FromPhoto']);
 assert.equal(action('potatoMemberRoster',potatoAccess).potatoRoster.find(member=>member.nickname==='FromPhoto').accounts.length,0);
 assert.equal(potatoRoster.rows.some(row=>row[0]==='Partial'),false);
+
+// Potato nickname-only registration is available only through its existing clan invite.
+const currentNames=action('potatoOpenRoster',potatoAccess).potatoRoster;
+assert.equal(currentNames.length,48);
+assert.equal(currentNames[0].nickname,'xixix');
+assert.equal(currentNames[47].nickname,'octkiller');
+assert.equal(action('potatoOpenRoster',access(b)).ok,false);
+assert.equal(action('potatoOpenRoster',{clanId:recoveryId,accessKey:'wrong'}).ok,false);
+potatoRoster.appendRow(['xixix','Old-name']);
+assert.equal(action('potatoOpenRecord',{...potatoAccess,nickname:'xixix'}).record.nickname,'Old-name');
+const originalRow=JSON.stringify(context.rows_(context.sheet_(context.resolveClan_(potatoAccess))).find(r=>JSON.parse(r[0])==='Old-name').slice(1,3));
+const openPayload={...potatoAccess,nickname:'xixix',inventory:oldPotato.inventory,photos:[],potatoNicknameOnly:true};
+assert.equal(call('save',openPayload).ok,true);
+assert.equal(JSON.stringify(context.rows_(context.sheet_(context.resolveClan_(potatoAccess))).find(r=>JSON.parse(r[0])==='Old-name').slice(1,3)),originalRow);
+assert.equal(call('memberLogin',{...potatoAccess,nickname:'Old-name',password:oldPotato.password}).ok,true);
+assert.equal(call('save',{...openPayload,nickname:'NotOnRoster'}).ok,false);
+assert.equal(call('save',{...openPayload,newPassword:'attacker-password'}).ok,false);
+assert.equal(call('save',{...openPayload,recoveryEmail:'test@example.com'}).ok,false);
+assert.equal(call('save',{...openPayload,...access(b)}).ok,false);
+assert.equal(call('save',{...openPayload,accessKey:'wrong'}).ok,false);
+assert.equal(call('save',{...openPayload,nickname:'octkiller'}).ok,true);
+assert.equal(action('potatoOpenRecord',{...potatoAccess,nickname:'octkiller'}).record.nickname,'octkiller');
+assert.equal(action('adminTicketLogin',{clanId:recoveryId,nickname:'octkiller',token:'a'.repeat(64)}).ok,false);
+assert.equal(action('replacePotatoOpenRoster',{...potatoAccess,nicknames:['octkiller']}).ok,false);
+assert.equal(action('replacePotatoOpenRoster',{...potatoSession,nicknames:['octkiller','OCTKILLER']}).ok,false);
+assert.equal(action('replacePotatoOpenRoster',{...potatoSession,nicknames:['octkiller','xixix']}).ok,true);
+assert.equal(action('potatoOpenRoster',potatoAccess).potatoRoster.length,2);
+assert.equal(call('save',{...openPayload,nickname:'gunmo'}).ok,false);
+assert.equal(action('potatoOpenRecord',{...potatoAccess,nickname:'xixix'}).record.nickname,'Old-name');
+console.log('Potato nickname-only registration and admin isolation checks passed.');
+
+// The new clan-leader QR is independent of member credentials and registration.
+assert.equal(action('issuePotatoAdminQr',potatoAccess).ok,false);
+const dedicated=action('issuePotatoAdminQr',potatoSession);
+assert.equal(dedicated.ok,true);
+assert.match(dedicated.token,/^[a-f0-9]{64}$/);
+assert.equal(action('ticketEnter',{...potatoAccess,nickname:dedicated.adminTicketNickname,token:dedicated.token}).ok,false);
+const leaderLogin=action('adminTicketLogin',{clanId:recoveryId,nickname:dedicated.adminTicketNickname,token:dedicated.token});
+assert.equal(leaderLogin.ok,true);
+assert.equal(action('adminPotatoOpenRoster',{clanId:recoveryId,adminToken:leaderLogin.adminToken}).ok,true);
+assert.equal(action('adminTicketLogin',{clanId:recoveryId,nickname:dedicated.adminTicketNickname,token:'f'.repeat(64)}).ok,false);
+assert.equal(call('save',{...openPayload,nickname:'octkiller'}).ok,true);
+assert.equal(action('adminPotatoOpenRoster',{clanId:recoveryId,adminToken:leaderLogin.adminToken}).ok,true);
+const dedicatedRotated=action('issuePotatoAdminQr',{clanId:recoveryId,adminToken:leaderLogin.adminToken});
+assert.equal(dedicatedRotated.ok,true);
+assert.equal(action('adminTicketLogin',{clanId:recoveryId,nickname:dedicated.adminTicketNickname,token:dedicated.token}).ok,false);
+assert.equal(action('adminTicketLogin',{clanId:recoveryId,nickname:dedicatedRotated.adminTicketNickname,token:dedicatedRotated.token}).ok,true);
+console.log('Dedicated clan-leader QR login, rotation and resource-write isolation passed.');
