@@ -11,6 +11,6 @@ assert.match(ui,/sandbox="allow-scripts allow-same-origin"/);
 assert.match(ui,/eliteWarClanId='f768d7c5332948cbb1f7ec5f'/);
 assert.match(read('src/EliteManualRegistration.tsx'),/\{adminToken&&<EliteWarDashboard\/>\}/);
 assert.match(read('src/ClanPortal.tsx'),/\{token&&clan\.id===eliteWarClanId&&<EliteWarDashboard\/>\}/);
-assert.match(read('.github/workflows/pages.yml'),/VITE_ELITE_WAR_EMBED: \$\{\{ vars\.VITE_ELITE_WAR_EMBED \}\}/);
+assert.match(read('.github/workflows/pages.yml'),/VITE_ELITE_WAR_EMBED: \$\{\{ vars\.VITE_ELITE_WAR_EMBED \|\| 'true' \}\}/);
 assert.doesNotMatch(ui,/adminToken|api\/guest|new WebSocket|postMessage\(/);
 console.log('Elite war dashboard: administrator-only placement, safe external link, and opt-in embed checks passed');
