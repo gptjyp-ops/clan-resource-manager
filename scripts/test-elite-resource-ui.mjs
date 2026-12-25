@@ -64,13 +64,33 @@ const field=(name)=>document.querySelector('input[name="'+name+'"]');
   check(saved.nickname===nickname,'wrong nickname');
   for(const [name,value] of Object.entries({skill:'12.5k',egg:'7k',eggMerge:'2',mount:'4k',mountMerge:'1',potion:'400',skillLevel:'150',eggLevel:'100',skillWaiting:'yes',eggWaiting:'yes',mountWaiting:'no'}))check(saved.amounts[name]===value,'incorrect save value: '+name);
   await until(()=>[...select.options].some(opt=>opt.value===nickname&&opt.disabled));
+  const morning=document.querySelector('[data-morning-team]');
+  check(morning&&!morning.open,'morning team menu missing or not collapsed');
+  morning.querySelector('summary').click();
+  const morningSelect=await until(()=>{const el=morning.querySelector('select');return el&&!el.disabled?el:null;});
+  check(morning.querySelectorAll('section[aria-label]').length===5,'morning team must have five days');
+  morningSelect.value=morningSelect.options[1].value;morningSelect.dispatchEvent(new Event('change',{bubbles:true}));
+  const shifts=[...morning.querySelectorAll('input[type=checkbox]')];
+  await until(()=>!shifts[0].disabled);
+  shifts[0].click();shifts[3].click();
+  const morningSubmit=morning.querySelector('button[type=submit]');
+  await until(()=>!morningSubmit.disabled);
+  morning.querySelector('form').requestSubmit();
+  await until(()=>window.__morningTestSubmissions.length===1);
+  await until(()=>morning.textContent.includes('오전조 지원이 저장'));
+  check(window.__morningTestSubmissions[0].days.join(',')==='2026-12-22,2026-12-25','wrong morning dates');
+  check(morning.querySelectorAll('section[aria-label]')[0].textContent.includes('1명'),'morning count was not updated');
+  for(const el of morning.querySelectorAll('section[aria-label],select,fieldset')){const rect=el.getBoundingClientRect();check(rect.left>=0&&rect.right<=innerWidth+1,'morning menu overflow '+innerWidth);}
   parent.postMessage({eliteQA:true,width:innerWidth,result:'PASS'},'*');
  }catch(error){parent.postMessage({eliteQA:true,width:innerWidth,result:String(error)},'*');}
 })();
 `);
  const outDir=path.join(temp,'dist');
- const mockApi=`let records=[];window.__eliteTestSubmissions=[];
+ const mockApi=`let records=[];window.__eliteTestSubmissions=[];window.__morningTestSubmissions=[];
+ let schedule={week:'2026-12-22',today:'2026-12-22',dates:['2026-12-22','2026-12-23','2026-12-24','2026-12-25','2026-12-26'],nicknames:['NDD','GOSSAJANG88'],entries:[]};
  export async function clanAction(op,payload={}){
+ if(op==='morningList')return {morning:schedule};
+ if(op==='morningApply'){window.__morningTestSubmissions.push(payload);schedule={...schedule,entries:[{nickname:payload.nickname,days:payload.days}]};return {morning:schedule};}
  if(op==='manualList')return {manualAscension:true,manualMergeCounts:true,manualExtendedSummon:true,manualRecords:records};
  if(op==='manualSubmit'){window.__eliteTestSubmissions.push(payload);records=[...records,{nickname:payload.nickname,amounts:payload.amounts,submittedAt:'2026-12-22T00:00:00.000Z'}];return {ok:true};}
  throw Error('unexpected mock operation '+op);

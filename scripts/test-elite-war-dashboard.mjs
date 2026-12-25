@@ -10,7 +10,7 @@ assert.match(ui,/target="_blank" rel="noopener noreferrer"/);
 assert.match(ui,/sandbox="allow-scripts allow-same-origin"/);
 assert.match(ui,/eliteWarClanId='f768d7c5332948cbb1f7ec5f'/);
 const elite=read('src/EliteManualRegistration.tsx');
-assert.match(elite,/return <main className="elite-manual"><div className="workspace">\s*<EliteWarDashboard\/>/);
+assert.match(elite,/return <main className="elite-manual"><div className="workspace">\s*<MorningShift[^>]*\/>\s*<EliteWarDashboard\/>/);
 assert.doesNotMatch(elite,/adminToken\s*&&\s*<EliteWarDashboard/);
 assert.match(read('src/App.tsx'),/if\(ready\)return activeClanId===eliteManualClanId\?<EliteManualRegistration\/>:<Home\/>/);
 assert.match(read('src/ClanPortal.tsx'),/\{token&&clan\.id===eliteWarClanId&&<EliteWarDashboard\/>\}/);

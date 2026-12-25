@@ -416,11 +416,64 @@ function manualRegistration_(op,p,clanId,memberSheet) {
  return {ok:true};
 }
 
+
+/** Elite morning team: a separate Tuesday–Saturday schedule, in Korea time. */
+var ELITE_MORNING_NAMES_=["FireFighter119","ViridHeart22617","Burgundy","Ergosphere","vigra100mg","JADENG","Suineg","Bottomsup","ddajjiman","MOTEL","DG4221","oPOLICEo","ExNight","PinkSBPricess","TollHouse","godisdie","ZonTom","ZAKU7896","kirr","YoUzErG","FuryHeaven","NDD","winmin","CreStar","qkr13579","LeeT1000","rlaehrwk","nuynim","cokufafa527","Nugaba","lottegiantss","YoonSeongJin","Fivetaewon","Bbanggu","leesamsam123","chelsea","Mitsuri","duckgoo","Snooopy","pty","attorneyatlaw","IMGOD786","dubucutter","IYOOI","luna1004","treestar","GOSSAJANG88","Europa","pirateking9"];
+function morningCalendar_(now){
+ var korea=new Date(now+9*60*60*1000);
+ var midnight=Date.UTC(korea.getUTCFullYear(),korea.getUTCMonth(),korea.getUTCDate());
+ var offset=[2,1,0,-1,-2,-3,-4][korea.getUTCDay()];
+ var start=midnight+offset*86400000;
+ var iso=function(t){return new Date(t).toISOString().slice(0,10);};
+ return {week:iso(start),today:iso(midnight),dates:[0,1,2,3,4].map(function(i){return iso(start+i*86400000);})};
+}
+function morningTeam_(op,p,clan){
+ if(!clan||!weeklyManualClan_(clan.id))throw Error('엘리트 클랜 전용 기능입니다.');
+ var calendar=morningCalendar_(Date.now());
+ var book=SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('SHEET_ID'));
+ var sheetName='morning_team_'+clan.id,sheet=book.getSheetByName(sheetName);
+ var rows=sheet&&sheet.getLastRow()>1?sheet.getRange(2,1,sheet.getLastRow()-1,5).getValues():[];
+ var current=rows.map(function(r,index){return {row:r,index:index};}).filter(function(e){return String(e.row[0])===JSON.stringify(calendar.week);});
+ function result(){
+  return {ok:true,morning:{week:calendar.week,today:calendar.today,dates:calendar.dates,nicknames:ELITE_MORNING_NAMES_.slice(),entries:current.map(function(e){
+   return {nickname:JSON.parse(e.row[1]),days:JSON.parse(e.row[2])};
+  }).filter(function(e){return e.days.length>0;})}};
+ }
+ if(op==='morningList')return result();
+ if(p.week!==calendar.week)throw Error('지원 주차가 바뀌었습니다. 새로고침 후 다시 선택해주세요.');
+ if(typeof p.nickname!=='string'||ELITE_MORNING_NAMES_.indexOf(p.nickname)<0)throw Error('엘리트 명단에서 닉네임을 선택해주세요.');
+ var existing=current.find(function(e){return JSON.parse(e.row[1])===p.nickname;});
+ var oldDays=existing?JSON.parse(existing.row[2]):[];
+ var past=oldDays.filter(function(day){return day<calendar.today;});
+ var chosen=[],owner='';
+ if(op==='morningAdminCancel'){
+  var found=clanAdmin_(p);
+  if(clanFrom_(found.row).id!==clan.id)throw Error('클랜장 권한을 확인해주세요.');
+  if(!existing)return result();
+ }else{
+  if(op!=='morningApply')throw Error('지원하지 않는 요청입니다.');
+  if(typeof p.editKey!=='string'||!/^[a-f0-9]{64}$/.test(p.editKey))throw Error('수정 인증 정보가 올바르지 않습니다.');
+  owner=hash_(p.editKey,clan.key);
+  if(existing&&existing.row[3]&&existing.row[3]!==owner)throw Error('다른 기기에서 등록한 신청입니다. 최초 신청 기기에서 수정하거나 클랜장에게 취소를 요청해주세요.');
+  if(!Array.isArray(p.days)||p.days.length>5||new Set(p.days).size!==p.days.length||p.days.some(function(day){return typeof day!=='string'||calendar.dates.indexOf(day)<0||day<calendar.today;}))throw Error('지나지 않은 화~토 날짜만 선택해주세요.');
+  chosen=p.days.slice().sort();
+ }
+ var nextDays=past.concat(chosen).sort();
+ if(!existing&&!nextDays.length)return result();
+ if(!sheet){sheet=book.insertSheet(sheetName);sheet.appendRow(['week','nickname_json','days_json','edit_hash','updated_at']);sheet.setFrozenRows(1);}
+ var nextRow=[JSON.stringify(calendar.week),JSON.stringify(p.nickname),JSON.stringify(nextDays),chosen.length?owner:'',new Date().toISOString()];
+ if(existing){sheet.getRange(existing.index+2,1,1,5).setValues([nextRow]);existing.row=nextRow;}
+ else{sheet.appendRow(nextRow);current.push({row:nextRow,index:rows.length});}
+ SpreadsheetApp.flush();
+ return result();
+}
+
 function clanOperation_(p){
  if(p.operation==='assistant')return assistant_(p,authorizeClan_(p));
  var op=p.operation;if(op==='registerRecoveryEmail'||op==='requestEmailReset')return emailRecoveryRequest_(p,authorizeClan_(p));if(op==='ticketClanEnter'){var ticketClan=resolveClan_(p),ticketReply=ticketEnter_(p,ticketClan);ticketReply.entryAccessKey=ticketClan.key;ticketReply.adminTicket=isAdminTicket_(ticketClan,p);return ticketReply;}if(op==='clanCodeResetMember')return clanCodeResetMember_(p);if(op==='ticketEnter')return ticketEnter_(p,authorizeClan_(p));if(op==='issueMemberTicket')return issueMemberTicket_(p,authorizeClan_(p));if(op==='issueMemberRecovery'||op==='recoverMemberPassword')return memberRecovery_(p,op);if(op==='memberLogin')return memberLogin_(p,authorizeClan_(p));if(op==='capabilities')return {ok:true,ticketClanEntry:true,multiClan:true,clanRecoveryCodes:true,ticketPasswordSave:true,photoRemoval:true,memberTickets:true,memberLogin:true,memberPasswordReset:true,memberRemoval:true,adminTicketLogin:true,memberSelfRecovery:true,emailRecovery:true,operatorRecovery:true,entryPassword:true,preserveExisting:true,potatoNicknameOnly:true,diagnosticReports:true,diagnosticPhotos:true,serverSelection:true,servers:Array.from(new Set(clanRows_(registry_()).map(function(r){return String(r[10]||'');}).filter(function(s){return /^\d{1,6}$/.test(s);}))).sort(function(a,b){return Number(a)-Number(b);})};
  var lock=LockService.getScriptLock();if(!lock.tryLock(15000))throw Error('다른 요청을 처리 중입니다. 잠시 후 다시 시도해주세요.');
  try{
+  if(op==='morningList'||op==='morningApply'||op==='morningAdminCancel')return morningTeam_(op,p,authorizeClan_(p));
   if(op==='enrollPotatoMemberTicket')return issuePotatoTicket_(authorizeClan_(p),p.nickname);
   if(op==='potatoMemberRoster')return {ok:true,potatoRoster:potatoRoster_(authorizeClan_(p))};
   if(op==='potatoOpenRoster')return {ok:true,potatoRoster:potatoOpenRoster_(authorizeClan_(p))};

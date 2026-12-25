@@ -7,6 +7,7 @@ on:
       - 'google/Bridge.html'
       - 'scripts/deploy-google.mjs'
       - 'scripts/test-google-deploy.mjs'
+      - 'scripts/test-morning-team.mjs'
       - '.github/workflows/google.yml'
   workflow_dispatch:
 permissions:
@@ -26,10 +27,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: npm ci --ignore-scripts
       - name: Test Google backend and deployment
         run: |
           node scripts/test-google.mjs
           node scripts/test-clans.mjs
+          node scripts/test-morning-team.mjs
           node scripts/test-elite-summon.mjs
           node scripts/test-email-recovery.mjs
           node scripts/test-email-recovery.mjs
