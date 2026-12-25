@@ -177,7 +177,7 @@ export default function EliteManualRegistration(){
   });
  }
  return <main className="elite-manual"><div className="workspace">
-  {adminToken&&<EliteWarDashboard/>}
+  <EliteWarDashboard/>
   <EliteOpponentInfo/>
   <section className="panel registration">
    <h1>ELITE KOR 재화 등록</h1>
