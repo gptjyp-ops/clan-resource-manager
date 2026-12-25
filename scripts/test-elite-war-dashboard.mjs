@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const read=(p)=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const ui=read('src/EliteWarDashboard.tsx');
+assert.match(ui,/https:\/\/jy7130\.synology\.me:8444\//);
+assert.match(ui,/VITE_ELITE_WAR_EMBED==='true'/);
+assert.match(ui,/embeddingAllowed\?<\/>|embeddingAllowed\?<\s*>/);
+assert.match(ui,/showBoard&&<iframe/);
+assert.match(ui,/target="_blank" rel="noopener noreferrer"/);
+assert.match(ui,/sandbox="allow-scripts allow-same-origin"/);
+assert.match(ui,/eliteWarClanId='f768d7c5332948cbb1f7ec5f'/);
+assert.match(read('src/EliteManualRegistration.tsx'),/\{adminToken&&<EliteWarDashboard\/>\}/);
+assert.match(read('src/ClanPortal.tsx'),/\{token&&clan\.id===eliteWarClanId&&<EliteWarDashboard\/>\}/);
+assert.match(read('.github/workflows/pages.yml'),/VITE_ELITE_WAR_EMBED: \$\{\{ vars\.VITE_ELITE_WAR_EMBED \}\}/);
+assert.doesNotMatch(ui,/adminToken|api\/guest|new WebSocket|postMessage\(/);
+console.log('Elite war dashboard: administrator-only placement, safe external link, and opt-in embed checks passed');
