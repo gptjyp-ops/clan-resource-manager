@@ -1,5 +1,4 @@
 import EliteOpponentInfo from './EliteOpponentInfo';
-import EliteWarDashboard from './EliteWarDashboard';
 import MorningShift from './MorningShift';
 import {EliteTechGuide} from './TechTreeGuide';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
@@ -179,7 +178,6 @@ export default function EliteManualRegistration(){
  }
  return <main className="elite-manual"><div className="workspace">
   <MorningShift action={clanAction} adminToken={adminToken}/>
-  <EliteWarDashboard/>
   <EliteOpponentInfo/>
   <section className="panel registration">
    <h1>ELITE KOR 재화 등록</h1>

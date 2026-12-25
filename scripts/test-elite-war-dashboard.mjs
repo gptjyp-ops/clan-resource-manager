@@ -1,19 +1,15 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const read=(p)=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
-const ui=read('src/EliteWarDashboard.tsx');
-assert.match(ui,/https:\/\/jy7130\.synology\.me:8444\//);
-assert.match(ui,/VITE_ELITE_WAR_EMBED==='true'/);
-assert.match(ui,/embeddingAllowed\?<\/>|embeddingAllowed\?<\s*>/);
-assert.match(ui,/showBoard&&!overlayOpen&&<iframe/);
-assert.match(ui,/target="_blank" rel="noopener noreferrer"/);
-assert.match(ui,/sandbox="allow-scripts allow-same-origin"/);
-assert.match(ui,/eliteWarClanId='f768d7c5332948cbb1f7ec5f'/);
-const elite=read('src/EliteManualRegistration.tsx');
-assert.match(elite,/return <main className="elite-manual"><div className="workspace">\s*<MorningShift[^>]*\/>\s*<EliteWarDashboard\/>/);
-assert.doesNotMatch(elite,/adminToken\s*&&\s*<EliteWarDashboard/);
-assert.match(read('src/App.tsx'),/if\(ready\)return activeClanId===eliteManualClanId\?<EliteManualRegistration\/>:<Home\/>/);
-assert.match(read('src/ClanPortal.tsx'),/\{token&&clan\.id===eliteWarClanId&&<EliteWarDashboard\/>\}/);
-assert.match(read('.github/workflows/pages.yml'),/VITE_ELITE_WAR_EMBED: \$\{\{ vars\.VITE_ELITE_WAR_EMBED \|\| 'true' \}\}/);
-assert.doesNotMatch(ui,/adminToken|api\/guest|new WebSocket|postMessage\(/);
-console.log('Elite war dashboard: member-visible Elite placement and gated administrator portal, safe external link, and opt-in embed checks passed');
+const pathFor=p=>new URL('../'+p,import.meta.url);
+const read=p=>fs.readFileSync(pathFor(p),'utf8');
+const elite=read('src/EliteManualRegistration.tsx'), portal=read('src/ClanPortal.tsx'), app=read('src/App.tsx');
+// The scoreboard is operated independently; neither member nor admin page embeds or links it.
+for(const source of [elite,portal,app]){
+ assert.doesNotMatch(source,/EliteWarDashboard|eliteWarClanId|jy7130\.synology\.me|클랜전 실시간 점수판/);
+}
+assert.equal(fs.existsSync(pathFor('src/EliteWarDashboard.tsx')),false);
+assert.match(elite,/<MorningShift[^>]*\/>\s*<EliteOpponentInfo\/>/);
+assert.match(elite,/ELITE KOR 재화 등록/);
+assert.match(app,/if\(ready\)return activeClanId===eliteManualClanId\?<EliteManualRegistration\/>:<Home\/>/);
+assert.match(app,/<ResourceOverlay title=\{clanName\}/);
+console.log('Standalone war scoreboard: removed from member and administrator pages; morning team, resource registration and resource overlay retained');

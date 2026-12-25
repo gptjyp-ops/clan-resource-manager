@@ -15,5 +15,4 @@ assert.equal(warDay(Date.parse('2026-12-22T09:00:00+09:00')),1);
 assert.equal(warDay(Date.parse('2026-12-27T09:00:00+09:00')),6);
 assert.equal(warDay(Date.parse('2026-12-28T09:00:00+09:00')),0);
 assert.match(read('src/App.tsx'),/<ResourceOverlay title=\{clanName\}/);
-assert.match(read('src/EliteWarDashboard.tsx'),/<LiveOverlay title="엘리트 · 실시간 점수판"/);
 console.log('Live overlay: PiP/fallback, cleanup, refresh interval, KST reset, placement checks passed');
