@@ -5,7 +5,7 @@ const ui=read('src/EliteWarDashboard.tsx');
 assert.match(ui,/https:\/\/jy7130\.synology\.me:8444\//);
 assert.match(ui,/VITE_ELITE_WAR_EMBED==='true'/);
 assert.match(ui,/embeddingAllowed\?<\/>|embeddingAllowed\?<\s*>/);
-assert.match(ui,/showBoard&&<iframe/);
+assert.match(ui,/showBoard&&!overlayOpen&&<iframe/);
 assert.match(ui,/target="_blank" rel="noopener noreferrer"/);
 assert.match(ui,/sandbox="allow-scripts allow-same-origin"/);
 assert.match(ui,/eliteWarClanId='f768d7c5332948cbb1f7ec5f'/);
