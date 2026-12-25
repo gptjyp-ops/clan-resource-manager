@@ -35,6 +35,7 @@ jobs:
       - run: node scripts/test-mount-merge-score.mjs
       - run: node scripts/test-weekly-registration.mjs
       - run: node scripts/test-elite-summon.mjs
+      - run: node scripts/test-elite-war-dashboard.mjs
       - run: npm run check
       - run: npm run build
 
