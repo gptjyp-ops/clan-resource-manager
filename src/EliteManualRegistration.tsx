@@ -7,9 +7,9 @@ import {quantity} from './lib/inventory';
 import {eliteSummonMax,eliteSummonWaiting} from './lib/elite-summon';
 
 export const eliteManualClanId='f768d7c5332948cbb1f7ec5f';
-// ELITE KOR [KRE], server 27. Public roster observed 2026-12-22 (49/50).
+// ELITE KOR [KRE], server 27. Public roster observed 2026-12-28 (50/50).
 // https://forgemaster.pro/ko/live/clan.html#k=85cb837a8b952483
-const eliteRosterNames=["FireFighter119","ViridHeart22617","Burgundy","Ergosphere","vigra100mg","JADENG","Suineg","Bottomsup","ddajjiman","MOTEL","DG4221","oPOLICEo","ExNight","PinkSBPricess","TollHouse","godisdie","ZonTom","ZAKU7896","kirr","YoUzErG","FuryHeaven","NDD","winmin","CreStar","qkr13579","LeeT1000","rlaehrwk","nuynim","cokufafa527","Nugaba","lottegiantss","YoonSeongJin","Fivetaewon","Bbanggu","leesamsam123","chelsea","Mitsuri","duckgoo","Snooopy","pty","attorneyatlaw","IMGOD786","dubucutter","IYOOI","luna1004","treestar","GOSSAJANG88","Europa","pirateking9"] as const;
+const eliteRosterNames=["FireFighter119","ViridHeart22617","Burgundy","Ergosphere","vigra100mg","JADENG","Suineg","Bottomsup","ddajjiman","MOTEL","DG4221","oPOLICEo","ExNight","PinkSBPricess","TollHouse","godisdie","ZonTom","ZAKU7896","kirr","YoUzErG","FuryHeaven","NDD","winmin","CreStar","qkr13579","LeeT1000","rlaehrwk","nuynim","cokufafa527","Nugaba","lottegiantss","YoonSeongJin","Fivetaewon","Bbanggu","leesamsam123","chelsea","Mitsuri","duckgoo","Snooopy","pty","attorneyatlaw","IMGOD786","dubucutter","IYOOI","luna1004","treestar","GOSSAJANG88","Europa","pirateking9","GreenFlame99403"] as const;
 const nicknameKey=(value:string)=>value.trim().normalize('NFKC').toLowerCase();
 const eliteRosterKeys=new Set<string>(eliteRosterNames.map(nicknameKey));
 const eliteSelectNames=[...eliteRosterNames].sort((a,b)=>a.localeCompare(b,'en',{sensitivity:'base'}));
@@ -191,7 +191,7 @@ export default function EliteManualRegistration(){
       {eliteSelectNames.map(name=><option key={name} value={name} disabled={Boolean(recordsByName.get(nicknameKey(name))?.submittedAt)}>{name}{recordsByName.get(nicknameKey(name))?.submittedAt?' · 이번 주 등록 완료':''}</option>)}
      </select>
     </label>
-    <small className="helper">명단 확인: 2026-12-22 · 27서버 ELITE KOR [KRE]</small>
+    <small className="helper">명단 확인: 2026-12-28 · 27서버 ELITE KOR [KRE]</small>
     <div className="elite-input-cards">
     {resourcePages.map(({label,fields:row})=>
      <section key={row[0][0]} className="elite-input-card" data-kind={row[0][0]} aria-labelledby={'elite-input-'+row[0][0]}>
