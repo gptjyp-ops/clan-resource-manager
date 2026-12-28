@@ -83,10 +83,10 @@ export default function EliteManualRegistration(){
 
  const query=search.trim().normalize('NFKC').toLowerCase();
  const recordsByName=new Map(rows.map(row=>[nicknameKey(row.nickname),row]));
- // Preserve saved records, including historical names outside the current public roster.
+ // Display only the current game roster; historical records remain saved on the server.
  // Names with no saved record appear as unregistered without creating or deleting server rows.
  const currentRows:Registration[]=eliteRosterNames.map(name=>recordsByName.get(nicknameKey(name))??{nickname:name,amounts:{},submittedAt:''});
- const displayRows=[...currentRows,...rows.filter(row=>!eliteRosterKeys.has(nicknameKey(row.nickname)))];
+ const displayRows=currentRows;
  const registeredCount=currentRows.filter(row=>Boolean(row.submittedAt)).length;
  const selectedRow=nickname?recordsByName.get(nicknameKey(nickname)):undefined;
  const matchingRows=displayRows.filter(row=>nicknameKey(row.nickname).includes(query));
@@ -347,7 +347,6 @@ export default function EliteManualRegistration(){
        </th>)}</tr></thead>
        <tbody>{rankedRows.map((row,index)=><tr key={row.nickname}>
         <th scope="row"><span className="elite-member-name"><span className="elite-member-order">{index+1}</span><span>{row.nickname}<RegistrationGem amounts={row.amounts}/></span></span>
-         {!eliteRosterKeys.has(nicknameKey(row.nickname))&&<small className="elite-waiting">현재 명단 외 · 기존 기록</small>}
          {!row.submittedAt&&<small className="elite-waiting">미등록</small>}
          {adminToken&&row.rosterVersion&&<button type="button" disabled={busy} onClick={()=>{setPending(null);setEditing(row);setNewNickname(row.nickname);}}>닉네임 수정</button>}
          {adminToken&&row.submittedAt&&<button type="button" disabled={busy} onClick={()=>{setEditing(null);setPending(row);}}>등록 취소</button>}
@@ -377,7 +376,7 @@ export default function EliteManualRegistration(){
    </div>}
    <details><summary>클랜장 관리</summary>
     {adminToken?<><button type="button" disabled={busy} onClick={()=>{setAdminToken('');setPending(null);setEditing(null);}}>클랜장 관리 닫기</button>
-     <ul>{rows.map(row=><li key={row.nickname}>{row.nickname} <button type="button" disabled={busy} onClick={()=>void remove(row)}>클랜원 삭제</button></li>)}</ul></>:
+     <ul>{rows.filter(row=>eliteRosterKeys.has(nicknameKey(row.nickname))).map(row=><li key={row.nickname}>{row.nickname} <button type="button" disabled={busy} onClick={()=>void remove(row)}>클랜원 삭제</button></li>)}</ul></>:
     <form onSubmit={login}><label>클랜장 비밀번호 <input type="password" required value={password} onChange={e=>setPassword(e.target.value)}/></label>
     <button disabled={busy}>클랜장 로그인</button></form>}
    </details>
