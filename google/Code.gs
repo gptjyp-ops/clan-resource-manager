@@ -418,7 +418,7 @@ function manualRegistration_(op,p,clanId,memberSheet) {
 
 
 /** Elite morning team: a separate Tuesday–Saturday schedule, in Korea time. */
-var ELITE_MORNING_NAMES_=["FireFighter119","ViridHeart22617","Burgundy","Ergosphere","vigra100mg","JADENG","Suineg","Bottomsup","ddajjiman","MOTEL","DG4221","oPOLICEo","ExNight","PinkSBPricess","TollHouse","godisdie","ZonTom","ZAKU7896","kirr","YoUzErG","FuryHeaven","NDD","winmin","CreStar","qkr13579","LeeT1000","rlaehrwk","nuynim","cokufafa527","Nugaba","lottegiantss","YoonSeongJin","Fivetaewon","Bbanggu","leesamsam123","chelsea","Mitsuri","duckgoo","Snooopy","pty","attorneyatlaw","IMGOD786","dubucutter","IYOOI","luna1004","treestar","GOSSAJANG88","Europa","pirateking9"];
+var ELITE_MORNING_NAMES_=["FireFighter119","ViridHeart22617","Burgundy","Ergosphere","vigra100mg","JADENG","Suineg","Bottomsup","ddajjiman","MOTEL","DG4221","oPOLICEo","ExNight","PinkSBPricess","TollHouse","godisdie","ZonTom","ZAKU7896","kirr","YoUzErG","FuryHeaven","NDD","winmin","CreStar","qkr13579","LeeT1000","rlaehrwk","nuynim","cokufafa527","Nugaba","lottegiantss","YoonSeongJin","Fivetaewon","Bbanggu","leesamsam123","chelsea","Mitsuri","duckgoo","Snooopy","pty","attorneyatlaw","IMGOD786","dubucutter","IYOOI","luna1004","treestar","GOSSAJANG88","Europa","pirateking9","GreenFlame99403"];
 function morningCalendar_(now){
  var korea=new Date(now+9*60*60*1000);
  var midnight=Date.UTC(korea.getUTCFullYear(),korea.getUTCMonth(),korea.getUTCDate());
