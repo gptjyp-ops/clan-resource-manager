@@ -4,7 +4,8 @@ export function eliteResourceWeekStart(now=Date.now()):number {
  const day=new Date(now);
  return Date.UTC(day.getUTCFullYear(),day.getUTCMonth(),day.getUTCDate()-((day.getUTCDay()+6)%7));
 }
-// Snapshot week is the date of the game matchup, not a live timestamp.
+// Snapshot week is the game matchup date (assigned to the Monday-start resource week).
+// Keep this display guard even when the scheduled source cleanup deletes the old snapshot.
 export function eliteOpponentWeekStart(week:string):number|null {
  if(!/^\d{4}-\d{2}-\d{2}$/.test(week))return null;
  const timestamp=Date.parse(week+'T00:00:00.000Z');
