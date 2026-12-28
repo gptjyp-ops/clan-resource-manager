@@ -7,6 +7,7 @@ import {spawn,spawnSync} from 'node:child_process';
 import {build} from 'vite';
 import react from '@vitejs/plugin-react';
 
+const opponentFixture={"week":"2026-12-22","name":"QA opponent","tag":"QA","server":27,"serverRank":1,"globalRank":1,"tier":"S","power":"1T","tech":"0%","members":"1/50","online":1,"join":"테스트","weakest":"1T","growth":"0","rankingSnapshot":"test","detailSnapshot":"test","source":"https://example.invalid","rankingSource":"https://example.invalid","summary":"테스트 데이터","roster":[{"nickname":"QA player","role":"R1","power":"1T","league":"테스트"}]};
 const expectedRoster=JSON.parse(fs.readFileSync('src/EliteManualRegistration.tsx','utf8').match(/const eliteRosterNames=(\[[^\n]+?\]) as const;/)[1]);
 assert.ok(expectedRoster.length>0&&new Set(expectedRoster.map(n=>n.toLowerCase())).size===expectedRoster.length,'duplicate or empty roster');
 const chrome=process.env.CHROME_BIN||['google-chrome','google-chrome-stable','chromium','chromium-browser'].find(bin=>spawnSync(bin,['--version'],{encoding:'utf8'}).status===0);
@@ -25,6 +26,8 @@ import {createRoot} from 'react-dom/client';
 import '../src/elite.css';
 import '../src/style.css';
 import EliteManualRegistration from '../src/EliteManualRegistration';
+let fakeNow=Date.parse('2026-12-28T08:59:59.999+09:00');
+Date.now=()=>fakeNow;
 createRoot(document.getElementById('root')).render(<EliteManualRegistration/>);
 const check=(condition,message)=>{if(!condition)throw Error(message);};
 const until=async(fn)=>{for(let i=0;i<120;i++){const r=fn();if(r)return r;await new Promise(resolve=>setTimeout(resolve,30));}throw Error('UI did not reach expected state');};
@@ -32,6 +35,10 @@ const field=(name)=>document.querySelector('input[name="'+name+'"]');
 (async()=>{
  try{
   const select=await until(()=>{const el=document.querySelector('.elite-register-form select');return el&&!el.disabled?el:null});
+  await until(()=>document.querySelector('.eo-record')?.textContent.includes('QA opponent'));
+  fakeNow=Date.parse('2026-12-28T09:00:00.000+09:00');
+  window.dispatchEvent(new Event('focus'));
+  await until(()=>!document.querySelector('.elite-opponents'));
   const expectedRoster=${JSON.stringify(expectedRoster)};
   check(JSON.stringify([...select.options].filter(opt=>opt.value).map(opt=>opt.value).sort())===JSON.stringify([...expectedRoster].sort()),'nickname options do not match verified roster');
   const cards=[...document.querySelectorAll('.elite-input-card')];
@@ -100,7 +107,7 @@ const field=(name)=>document.querySelector('input[name="'+name+'"]');
  if(op==='manualSubmit'){window.__eliteTestSubmissions.push(payload);records=[...records,{nickname:payload.nickname,amounts:payload.amounts,submittedAt:'2026-12-22T00:00:00.000Z'}];return {ok:true};}
  throw Error('unexpected mock operation '+op);
  }`;
- await build({configFile:false,root:temp,base:'./',plugins:[{name:'elite-qa-isolated-api',enforce:'pre',resolveId(id,importer){if(id==='./lib/api'&&importer?.endsWith('/EliteManualRegistration.tsx'))return (String.fromCharCode(0)+'elite-qa-api');},load(id){if(id===(String.fromCharCode(0)+'elite-qa-api'))return mockApi;}},react()],build:{outDir,emptyOutDir:true,rollupOptions:{input:entry},minify:false,assetsInlineLimit:0}});
+ await build({configFile:false,root:temp,base:'./',plugins:[{name:'elite-qa-isolated-api',enforce:'pre',transform(code,id){if(id.endsWith('/EliteOpponentInfo.tsx')){const replaced=code.replace(/const opponents:Opponent\[\]=\[[\s\S]*?\];/,'const opponents:Opponent[]='+JSON.stringify([opponentFixture])+';');if(replaced===code)throw Error('opponent fixture injection failed');return replaced;}},resolveId(id,importer){if(id==='./lib/api'&&importer?.endsWith('/EliteManualRegistration.tsx'))return (String.fromCharCode(0)+'elite-qa-api');},load(id){if(id===(String.fromCharCode(0)+'elite-qa-api'))return mockApi;}},react()],build:{outDir,emptyOutDir:true,rollupOptions:{input:entry},minify:false,assetsInlineLimit:0}});
  const widths=[320,390,430,1280];
  const driver='<!doctype html><html><body><pre id="qa-result">PENDING</pre><script>const results={}; addEventListener("message",event=>{if(!event.data?.eliteQA)return;results[event.data.width]=event.data.result;if(Object.keys(results).length==='+widths.length+')document.querySelector("#qa-result").textContent=JSON.stringify(results);});<\/script>'+widths.map(w=>'<iframe src="/index.html" width="'+w+'" height="900" style="display:block;border:0"></iframe>').join('')+'</body></html>';
  server=http.createServer((req,res)=>{
@@ -125,7 +132,7 @@ const field=(name)=>document.querySelector('input[name="'+name+'"]');
  assert.ok(match&&match[1]!=='PENDING','browser did not report all results: '+result.slice(0,1500));
  const results=JSON.parse(match[1]);
  for(const width of widths)assert.equal(results[width],'PASS','Elite UI at '+width+'px: '+results[width]);
- console.log('Elite actual component browser checks passed at 320, 390, 430 and 1280 pixels: layout, colors, independent summon caps, nickname selection, mocked submission and duplicate blocking.');
+ console.log('Elite actual component browser checks passed at 320, 390, 430 and 1280 pixels: layout, colors, independent summon caps, nickname selection, mocked submission, duplicate blocking and opponent panel expiry at weekly reset.');
 }finally{
  if(server)await new Promise(resolve=>server.close(resolve));
  fs.rmSync(temp,{recursive:true,force:true});
