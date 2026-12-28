@@ -7,6 +7,8 @@ import {spawn,spawnSync} from 'node:child_process';
 import {build} from 'vite';
 import react from '@vitejs/plugin-react';
 
+const expectedRoster=JSON.parse(fs.readFileSync('src/EliteManualRegistration.tsx','utf8').match(/const eliteRosterNames=(\[[^\n]+?\]) as const;/)[1]);
+assert.ok(expectedRoster.length>0&&new Set(expectedRoster.map(n=>n.toLowerCase())).size===expectedRoster.length,'duplicate or empty roster');
 const chrome=process.env.CHROME_BIN||['google-chrome','google-chrome-stable','chromium','chromium-browser'].find(bin=>spawnSync(bin,['--version'],{encoding:'utf8'}).status===0);
 if(!chrome){
  if(process.env.CI)throw Error('Chrome is required for the Elite browser check in CI');
@@ -30,6 +32,8 @@ const field=(name)=>document.querySelector('input[name="'+name+'"]');
 (async()=>{
  try{
   const select=await until(()=>{const el=document.querySelector('.elite-register-form select');return el&&!el.disabled?el:null});
+  const expectedRoster=${JSON.stringify(expectedRoster)};
+  check(JSON.stringify([...select.options].filter(opt=>opt.value).map(opt=>opt.value).sort())===JSON.stringify([...expectedRoster].sort()),'nickname options do not match verified roster');
   const cards=[...document.querySelectorAll('.elite-input-card')];
   const titles=cards.map(card=>card.querySelector('h2').textContent.trim());
   check(JSON.stringify(titles)===JSON.stringify(['스킬','알','탈것','녹색 물약']),'wrong or decorated section headings');
@@ -47,7 +51,7 @@ const field=(name)=>document.querySelector('input[name="'+name+'"]');
     check(r.right<=rect.right+1&&r.left>=rect.left-1,'input overflows its resource group');
    }
   }
-  const option=[...select.options].find(opt=>opt.value&&!opt.disabled);
+  const option=[...select.options].find(opt=>opt.value===expectedRoster[expectedRoster.length-1]&&!opt.disabled);
   const nickname=option.value;
   select.value=nickname;select.dispatchEvent(new Event('change',{bubbles:true}));
   await until(()=>!submit.disabled);
@@ -68,8 +72,9 @@ const field=(name)=>document.querySelector('input[name="'+name+'"]');
   check(morning&&!morning.open,'morning team menu missing or not collapsed');
   morning.querySelector('summary').click();
   const morningSelect=await until(()=>{const el=morning.querySelector('select');return el&&!el.disabled?el:null;});
+  check(JSON.stringify([...morningSelect.options].filter(opt=>opt.value).map(opt=>opt.value).sort())===JSON.stringify([...expectedRoster].sort()),'morning nickname options do not match verified roster');
   check(morning.querySelectorAll('section[aria-label]').length===5,'morning team must have five days');
-  morningSelect.value=morningSelect.options[1].value;morningSelect.dispatchEvent(new Event('change',{bubbles:true}));
+  morningSelect.value=nickname;morningSelect.dispatchEvent(new Event('change',{bubbles:true}));
   const shifts=[...morning.querySelectorAll('input[type=checkbox]')];
   await until(()=>!shifts[0].disabled);
   shifts[0].click();shifts[3].click();
@@ -87,7 +92,7 @@ const field=(name)=>document.querySelector('input[name="'+name+'"]');
 `);
  const outDir=path.join(temp,'dist');
  const mockApi=`let records=[];window.__eliteTestSubmissions=[];window.__morningTestSubmissions=[];
- let schedule={week:'2026-12-22',today:'2026-12-22',dates:['2026-12-22','2026-12-23','2026-12-24','2026-12-25','2026-12-26'],nicknames:['NDD','GOSSAJANG88'],entries:[]};
+ let schedule={week:'2026-12-22',today:'2026-12-22',dates:['2026-12-22','2026-12-23','2026-12-24','2026-12-25','2026-12-26'],nicknames:${JSON.stringify(expectedRoster)},entries:[]};
  export async function clanAction(op,payload={}){
  if(op==='morningList')return {morning:schedule};
  if(op==='morningApply'){window.__morningTestSubmissions.push(payload);schedule={...schedule,entries:[{nickname:payload.nickname,days:payload.days}]};return {morning:schedule};}
