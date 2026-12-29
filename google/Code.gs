@@ -558,9 +558,18 @@ function clanOperation_(p){
    return adminReply_(qrFound,hash_(JSON.stringify(binding),'admin-qr-binding'));
   }
   var found=clanAdmin_(p);
-  if(op==='adminPotatoOpenRoster'||op==='replacePotatoOpenRoster'){
+  if(op==='adminPotatoOpenRoster'||op==='replacePotatoOpenRoster'||op==='setPotatoAscended'){
    var openClan=clanFrom_(found.row);
    if(openClan.id!=='ea36f0150d9e407d9f4329f2')throw Error('감자 클랜 전용 기능입니다.');
+   var ascStore=PropertiesService.getScriptProperties(),ascKey='POTATO_ASCENDED_V1';
+   var potatoCurrent=potatoOpenNames_(),ascNames=JSON.parse(ascStore.getProperty(ascKey)||'[]').filter(function(n){return potatoCurrent.indexOf(n)>=0;});
+   if(op==='setPotatoAscended'){
+    if(typeof p.completed!=='boolean'||potatoCurrent.indexOf(p.nickname)<0)throw Error('현재 명단을 다시 확인해주세요.');
+    ascNames=ascNames.filter(function(n){return n!==p.nickname;});
+    if(p.completed)ascNames.push(p.nickname);
+    ascStore.setProperty(ascKey,JSON.stringify(ascNames));
+    return {ok:true,potatoAscended:ascNames};
+   }
    if(op==='replacePotatoOpenRoster'){
     if(!Array.isArray(p.nicknames)||!p.nicknames.length||p.nicknames.length>50)throw Error('닉네임을 1~50개 입력해주세요.');
     var existing=new Set(),names=p.nicknames.map(function(v){
@@ -570,8 +579,10 @@ function clanOperation_(p){
      existing.add(k);return n;
     });
     PropertiesService.getScriptProperties().setProperty('POTATO_OPEN_ROSTER_20261222',JSON.stringify(names));
+    ascNames=ascNames.filter(function(n){return names.indexOf(n)>=0;});
+    ascStore.setProperty(ascKey,JSON.stringify(ascNames));
    }
-   return {ok:true,potatoRoster:potatoOpenRoster_(openClan)};
+   return {ok:true,potatoRoster:potatoOpenRoster_(openClan),potatoAscended:ascNames};
   }
   if(op==='addPotatoRosterMembers'){
    var rosterClan=clanFrom_(found.row);

@@ -489,6 +489,18 @@ console.log('Potato nickname-only registration and admin isolation checks passed
 
 // The new clan-leader QR is independent of member credentials and registration.
 assert.equal(action('issuePotatoAdminQr',potatoAccess).ok,false);
+const markAsc=(session,nickname,completed)=>action('setPotatoAscended',{...session,nickname,completed});
+const ascList=()=>action('adminPotatoOpenRoster',potatoSession).potatoAscended;
+assert.equal(markAsc(potatoAccess,'octkiller',true).ok,false);
+assert.equal(markAsc(potatoSession,'unknown',true).ok,false);
+assert.equal(markAsc(potatoSession,'octkiller','false').ok,false);
+assert.deepEqual(ascList(),[]);
+assert.equal(markAsc(potatoSession,'octkiller',true).ok,true);
+assert.deepEqual(markAsc(potatoSession,'octkiller',true).potatoAscended,['octkiller']);
+assert.deepEqual(ascList(),['octkiller']);
+assert.equal(action('potatoOpenRoster',potatoAccess).potatoAscended,undefined);
+assert.equal(markAsc(potatoSession,'octkiller',false).ok,true);
+assert.deepEqual(ascList(),[]);
 const dedicated=action('issuePotatoAdminQr',potatoSession);
 assert.equal(dedicated.ok,true);
 assert.match(dedicated.token,/^[a-f0-9]{64}$/);
