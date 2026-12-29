@@ -558,17 +558,29 @@ function clanOperation_(p){
    return adminReply_(qrFound,hash_(JSON.stringify(binding),'admin-qr-binding'));
   }
   var found=clanAdmin_(p);
-  if(op==='adminPotatoOpenRoster'||op==='replacePotatoOpenRoster'||op==='setPotatoAscended'){
+  if(op==='adminPotatoOpenRoster'||op==='replacePotatoOpenRoster'||op==='setPotatoAscended'||op==='markPotatoType'){
    var openClan=clanFrom_(found.row);
    if(openClan.id!=='ea36f0150d9e407d9f4329f2')throw Error('감자 클랜 전용 기능입니다.');
    var ascStore=PropertiesService.getScriptProperties(),ascKey='POTATO_ASCENDED_V1';
    var potatoCurrent=potatoOpenNames_(),ascNames=JSON.parse(ascStore.getProperty(ascKey)||'[]').filter(function(n){return potatoCurrent.indexOf(n)>=0;});
+   var ascKinds=['skill','egg','mount'],ascLists={legacy:ascNames};
+   ascKinds.forEach(function(k){
+    ascLists[k]=JSON.parse(ascStore.getProperty(ascKey+k)||'[]').filter(function(n){return potatoCurrent.indexOf(n)>=0;});
+   });
+   if(op==='markPotatoType'){
+    var kind=p.category;
+    if(ascKinds.indexOf(kind)<0||typeof p.completed!=='boolean'||potatoCurrent.indexOf(p.nickname)<0)throw Error('승천 항목과 명단을 확인해주세요.');
+    ascLists[kind]=ascLists[kind].filter(function(n){return n!==p.nickname;});
+    if(p.completed)ascLists[kind].push(p.nickname);
+    ascStore.setProperty(ascKey+kind,JSON.stringify(ascLists[kind]));
+    return {ok:true,ascLists:ascLists};
+   }
    if(op==='setPotatoAscended'){
     if(typeof p.completed!=='boolean'||potatoCurrent.indexOf(p.nickname)<0)throw Error('현재 명단을 다시 확인해주세요.');
     ascNames=ascNames.filter(function(n){return n!==p.nickname;});
     if(p.completed)ascNames.push(p.nickname);
     ascStore.setProperty(ascKey,JSON.stringify(ascNames));
-    return {ok:true,potatoAscended:ascNames};
+    ascLists.legacy=ascNames;return {ok:true,potatoAscended:ascNames,ascLists:ascLists};
    }
    if(op==='replacePotatoOpenRoster'){
     if(!Array.isArray(p.nicknames)||!p.nicknames.length||p.nicknames.length>50)throw Error('닉네임을 1~50개 입력해주세요.');
@@ -579,10 +591,14 @@ function clanOperation_(p){
      existing.add(k);return n;
     });
     PropertiesService.getScriptProperties().setProperty('POTATO_OPEN_ROSTER_20261222',JSON.stringify(names));
-    ascNames=ascNames.filter(function(n){return names.indexOf(n)>=0;});
+    ascKinds.forEach(function(k){
+     ascLists[k]=ascLists[k].filter(function(n){return names.indexOf(n)>=0;});
+     ascStore.setProperty(ascKey+k,JSON.stringify(ascLists[k]));
+    });
+    ascLists.legacy=ascNames=ascNames.filter(function(n){return names.indexOf(n)>=0;});
     ascStore.setProperty(ascKey,JSON.stringify(ascNames));
    }
-   return {ok:true,potatoRoster:potatoOpenRoster_(openClan),potatoAscended:ascNames};
+   return {ok:true,potatoRoster:potatoOpenRoster_(openClan),ascLists:ascLists,potatoAscended:ascNames};
   }
   if(op==='addPotatoRosterMembers'){
    var rosterClan=clanFrom_(found.row);

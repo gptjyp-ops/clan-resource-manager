@@ -1,9 +1,12 @@
 import {useEffect,useState} from 'react';
 import {clanAction} from './lib/api';
 
+const types={skill:'스킬',egg:'알',mount:'탈것',legacy:'미분류'};
+type Kind=keyof typeof types;
+const kinds:Kind[]=['skill','egg','mount'];
 export default function PotatoRosterEditor({clanId,adminToken}:{clanId:string;adminToken:string}){
  const [roster,setRoster]=useState<string[]>([]);
- const [done,setDone]=useState<string[]>([]);
+ const [done,setDone]=useState<Record<Kind,string[]>>({skill:[],egg:[],mount:[],legacy:[]});
  const [query,setQuery]=useState('');
  const [status,setStatus]=useState('');
  const [text,setText]=useState('');
@@ -11,7 +14,7 @@ export default function PotatoRosterEditor({clanId,adminToken}:{clanId:string;ad
  const [notice,setNotice]=useState('');
  const [error,setError]=useState('');
  const [loaded,setLoaded]=useState(false);
- useEffect(()=>{let live=true;clanAction('adminPotatoOpenRoster',{clanId,adminToken}).then(r=>{if(live){setRoster((r.potatoRoster??[]).map(m=>m.nickname));setDone(r.potatoAscended??[]);setText((r.potatoRoster??[]).map(m=>m.nickname).join('\n'));setLoaded(true);}}).catch(e=>{if(live)setError(e instanceof Error?e.message:'명단을 불러오지 못했습니다.');});return()=>{live=false;};},[clanId,adminToken]);
+ useEffect(()=>{let live=true;clanAction('adminPotatoOpenRoster',{clanId,adminToken}).then(r=>{if(live){setRoster((r.potatoRoster??[]).map(m=>m.nickname));if(r.ascLists)setDone(r.ascLists);setText((r.potatoRoster??[]).map(m=>m.nickname).join('\n'));setLoaded(true);}}).catch(e=>{if(live)setError(e instanceof Error?e.message:'명단을 불러오지 못했습니다.');});return()=>{live=false;};},[clanId,adminToken]);
 
  async function read(files:File[]){
   if(busy||!files.length)return;
@@ -37,38 +40,46 @@ export default function PotatoRosterEditor({clanId,adminToken}:{clanId:string;ad
    const reply=await clanAction('replacePotatoOpenRoster',{clanId,adminToken,nicknames});
    const members=reply.potatoRoster??[];
    setNotice(`현재 클랜원 명단 ${members.length}명을 저장했습니다. 이전 재화 기록은 유지됩니다.`);
-   setRoster(members.map(m=>m.nickname));setDone(reply.potatoAscended??[]);setStatus('');
+   setRoster(members.map(m=>m.nickname));if(reply.ascLists)setDone(reply.ascLists);setStatus('');
    setText(members.map(m=>m.nickname).join('\n'));
   }catch(e){setError(e instanceof Error?e.message:'닉네임을 추가하지 못했습니다.');}
   finally{setBusy(false);}
  }
 
- async function mark(nickname:string,completed:boolean){
+ async function mark(nickname:string,category:Kind,completed:boolean){
   if(busy)return;
   setBusy(true);setStatus(nickname+' 저장 중…');
   try{
-   const result=await clanAction('setPotatoAscended',{clanId,adminToken,nickname,completed});
-   if(!result.potatoAscended)throw Error('저장 결과를 확인하지 못했습니다.');
-   setDone(result.potatoAscended);
-   setStatus(nickname+(completed?' 승천 완료로 저장했습니다.':' 승천 완료 표시를 해제했습니다.'));
+   const result=await clanAction(category==='legacy'?'setPotatoAscended':'markPotatoType',{clanId,adminToken,nickname,category,completed});
+   if(!result.ascLists)throw Error('저장 결과를 확인하지 못했습니다.');
+   setDone(result.ascLists);
+   setStatus(nickname+" "+types[category]+(completed?' 승천 완료로 저장했습니다.':' 승천 완료 표시를 해제했습니다.'));
   }catch(e){setStatus(e instanceof Error?e.message:'저장하지 못했습니다. 다시 시도해주세요.');}
   finally{setBusy(false);}
  }
  const visible=roster.filter(n=>n.toLowerCase().includes(query.trim().toLowerCase()));
  return <>
  <details>
-  <summary>승천 완료 체크 {loaded?done.length+' / '+roster.length+'명':''}</summary>
-  <p className="helper">클랜장 전용 · 체크하거나 해제하면 자동 저장됩니다. 승천 대기와 재화 기록은 그대로 유지됩니다.</p>
+  <summary>승천 완료 체크 {loaded&&('· '+kinds.map(k=>types[k]+' '+done[k].length+'명').join(' / '))}</summary>
+  <p className="helper">한 명에게 여러 항목을 체크할 수 있어요. 항목별로 자동 저장되며 승천 대기와 재화 기록은 유지됩니다.</p>
   {!loaded?<p>{error||'명단 불러오는 중…'}</p>:<>
+   {done.legacy.length>0&&<p>기존 체크 {done.legacy.length}명은 미분류입니다. 해당 항목을 체크한 뒤 미분류를 해제해주세요.</p>}
    <input type="search" aria-label="승천 확인 닉네임 검색" placeholder="닉네임 검색" value={query} onChange={e=>setQuery(e.target.value)}/>
-   <p role="status">{status||('미체크 '+(roster.length-done.length)+'명')}</p>
-   <div style={{maxHeight:'50vh',overflowY:'auto'}}>
+   <p role="status">{status||('전체 '+roster.length+'명')}</p>
+   <div style={{maxHeight:'55vh',overflowY:'auto'}}>
     {!visible.length&&<p>검색 결과가 없습니다.</p>}
-    {visible.map(n=><label key={n} style={{display:'flex',alignItems:'center',gap:10,minHeight:46,padding:'0 8px',borderBottom:'1px solid #8884',cursor:'pointer'}}>
-     <input type="checkbox" style={{width:21,height:21,flexShrink:0,margin:0}} checked={done.includes(n)} disabled={busy} onChange={e=>void mark(n,e.target.checked)}/>
-     <span style={{overflowWrap:'anywhere'}}>{n}</span>
-     {done.includes(n)&&<strong style={{marginLeft:'auto',whiteSpace:'nowrap'}}>완료</strong>}
-    </label>)}
+    {visible.map(n=><div key={n} style={{padding:'8px 2px',borderBottom:'1px solid #8885'}}>
+     <strong style={{overflowWrap:'anywhere'}}>{n}</strong>
+     <div style={{display:'grid',gridTemplateColumns:'repeat(3,minmax(0,1fr))',gap:4}}>
+      {(done.legacy.includes(n)?kinds.concat('legacy'):kinds).map(k=>{
+       const checked=done[k].includes(n);
+       return <label key={k} style={{display:'flex',flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5,minHeight:44,margin:0,borderRadius:8,background:checked?'#22b97b26':'#8881',gridColumn:k==='legacy'?'1 / -1':undefined}}>
+        <input type="checkbox" aria-label={n+' '+types[k]} style={{width:20,height:20,margin:0,accentColor:'#078052'}} checked={checked} disabled={busy} onChange={e=>void mark(n,k,e.target.checked)}/>
+        {types[k]}
+       </label>;
+      })}
+     </div>
+    </div>)}
    </div>
   </>}
  </details>
