@@ -457,14 +457,17 @@ assert.equal(potatoRoster.rows.some(row=>row[0]==='Partial'),false);
 // Potato nickname-only registration is available only through its existing clan invite.
 const currentNames=action('potatoOpenRoster',potatoAccess).potatoRoster;
 assert.equal(currentNames.length,48);
-assert.equal(currentNames[0].nickname,'xixix');
+assert.equal(new Set(currentNames.map(m=>m.nickname.toLowerCase())).size,48);
+assert.ok(currentNames.some(m=>m.nickname==='binah'));
+assert.ok(!currentNames.some(m=>['xixix','EagerLance74461'].includes(m.nickname)));
+assert.equal(currentNames[0].nickname,'SpryDemon');
 assert.equal(currentNames[47].nickname,'octkiller');
 assert.equal(action('potatoOpenRoster',access(b)).ok,false);
 assert.equal(action('potatoOpenRoster',{clanId:recoveryId,accessKey:'wrong'}).ok,false);
-potatoRoster.appendRow(['xixix','Old-name']);
-assert.equal(action('potatoOpenRecord',{...potatoAccess,nickname:'xixix'}).record.nickname,'Old-name');
+potatoRoster.appendRow(['SpryDemon','Old-name']);
+assert.equal(action('potatoOpenRecord',{...potatoAccess,nickname:'SpryDemon'}).record.nickname,'Old-name');
 const originalRow=JSON.stringify(context.rows_(context.sheet_(context.resolveClan_(potatoAccess))).find(r=>JSON.parse(r[0])==='Old-name').slice(1,3));
-const openPayload={...potatoAccess,nickname:'xixix',inventory:oldPotato.inventory,photos:[],potatoNicknameOnly:true};
+const openPayload={...potatoAccess,nickname:'SpryDemon',inventory:oldPotato.inventory,photos:[],potatoNicknameOnly:true};
 assert.equal(call('save',openPayload).ok,true);
 assert.equal(JSON.stringify(context.rows_(context.sheet_(context.resolveClan_(potatoAccess))).find(r=>JSON.parse(r[0])==='Old-name').slice(1,3)),originalRow);
 assert.equal(call('memberLogin',{...potatoAccess,nickname:'Old-name',password:oldPotato.password}).ok,true);
@@ -478,10 +481,10 @@ assert.equal(action('potatoOpenRecord',{...potatoAccess,nickname:'octkiller'}).r
 assert.equal(action('adminTicketLogin',{clanId:recoveryId,nickname:'octkiller',token:'a'.repeat(64)}).ok,false);
 assert.equal(action('replacePotatoOpenRoster',{...potatoAccess,nicknames:['octkiller']}).ok,false);
 assert.equal(action('replacePotatoOpenRoster',{...potatoSession,nicknames:['octkiller','OCTKILLER']}).ok,false);
-assert.equal(action('replacePotatoOpenRoster',{...potatoSession,nicknames:['octkiller','xixix']}).ok,true);
+assert.equal(action('replacePotatoOpenRoster',{...potatoSession,nicknames:['octkiller','SpryDemon']}).ok,true);
 assert.equal(action('potatoOpenRoster',potatoAccess).potatoRoster.length,2);
 assert.equal(call('save',{...openPayload,nickname:'gunmo'}).ok,false);
-assert.equal(action('potatoOpenRecord',{...potatoAccess,nickname:'xixix'}).record.nickname,'Old-name');
+assert.equal(action('potatoOpenRecord',{...potatoAccess,nickname:'SpryDemon'}).record.nickname,'Old-name');
 console.log('Potato nickname-only registration and admin isolation checks passed.');
 
 // The new clan-leader QR is independent of member credentials and registration.

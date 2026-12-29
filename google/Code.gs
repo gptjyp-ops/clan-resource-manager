@@ -169,7 +169,7 @@ function issuePotatoTicket_(clan,nickname){
  SpreadsheetApp.flush();
  return {ok:true,token:token,record:publicRow_(row)};
 }
-var POTATO_OPEN_NAMES_=["xixix","llllillll","gunmo","HOTJH","PicaChuuuu","LongLong","VOYAGER1","phabi15","2jun","40sex","dPaqud","kyub2n","ZeuSnim","WindyTome83788","fugazi","hana98","KOREA87","Seirun","ScalyPhant82221","DizzyArrow3858","cexyas","Elmo9292","hahehihoo","cmousekr","INEOS","mistblue","dh95","GOSSAJANG888","HomelessGirl","UncleJim","OkSlEpY","carp072","ZionT","TastyCap39912","Edmund777","Struts","LunarNewYear","ppoppo","UncutShark14617","player93294","SolidBaron25573","KimHS","qjjp","oatsg","ddibburi","Yesssir","EagerLance74461","octkiller"];
+var POTATO_OPEN_NAMES_=["SpryDemon","llllillll","gunmo","HOTJH","PicaChuuuu","LongLong","VOYAGER1","phabi15","2jun","40sex","dPaqud","kyub2n","ZeuSnim","WindyTome83788","fugazi","hana98","KOREA87","Seirun","ScalyPhant82221","DizzyArrow3858","cexyas","Elmo9292","hahehihoo","cmousekr","INEOS","mistblue","dh95","GOSSAJANG888","HomelessGirl","UncleJim","OkSlEpY","carp072","ZionT","TastyCap39912","Edmund777","Struts","LunarNewYear","ppoppo","UncutShark14617","player93294","SolidBaron25573","KimHS","qjjp","oatsg","ddibburi","Yesssir","binah","octkiller"];
 function potatoOpenNames_(){
  var value=PropertiesService.getScriptProperties().getProperty('POTATO_OPEN_ROSTER_20261222');
  return value?JSON.parse(value):POTATO_OPEN_NAMES_.slice();
